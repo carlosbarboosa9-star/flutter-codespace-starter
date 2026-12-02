@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -42,6 +43,9 @@ class HomePage extends StatefulWidget {
 }
 
 class _HomePageState extends State<HomePage> {
+  final GlobalKey _produtosKey = GlobalKey();
+  final ScrollController _homeScrollController = ScrollController();
+
   String categoriaSelecionada = 'Todos';
 
   final Map<String, Map<String, dynamic>> carrinho = {};
@@ -62,8 +66,7 @@ class _HomePageState extends State<HomePage> {
   int get totalItens {
     return carrinho.values.fold<int>(
       0,
-      (total, item) =>
-          total + (item['quantidade'] as int),
+      (total, item) => total + (item['quantidade'] as int),
     );
   }
 
@@ -71,58 +74,56 @@ class _HomePageState extends State<HomePage> {
     return carrinho.values.fold<num>(
       0,
       (total, item) =>
-          total +
-          (item['preco'] as num) *
-              (item['quantidade'] as int),
+          total + (item['preco'] as num) * (item['quantidade'] as int),
     );
   }
-void adicionarProduto(
-  String nome,
-  num preco,
-  num? estoque, {
-  required String itemId,
-  required String tipo,
-}) {
-  final chave = '$tipo:$itemId';
-  final itemAtual = carrinho[chave];
 
-  final quantidadeAtual = itemAtual == null
-      ? 0
-      : itemAtual['quantidade'] as int;
+  void adicionarProduto(
+    String nome,
+    num preco,
+    num? estoque, {
+    required String itemId,
+    required String tipo,
+  }) {
+    final chave = '$tipo:$itemId';
+    final itemAtual = carrinho[chave];
 
-  if (estoque != null && quantidadeAtual >= estoque) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text(
-          'Quantidade disponível em estoque atingida.',
+    final quantidadeAtual =
+        itemAtual == null ? 0 : itemAtual['quantidade'] as int;
+
+    if (estoque != null && quantidadeAtual >= estoque) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Quantidade disponível em estoque atingida.',
+          ),
         ),
+      );
+      return;
+    }
+
+    setState(() {
+      if (itemAtual == null) {
+        carrinho[chave] = {
+          'nome': nome,
+          'preco': preco,
+          'estoque': estoque,
+          'quantidade': 1,
+          'item_id': itemId,
+          'tipo': tipo,
+        };
+      } else {
+        itemAtual['quantidade'] = quantidadeAtual + 1;
+      }
+    });
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('$nome adicionado ao carrinho!'),
+        duration: const Duration(seconds: 1),
       ),
     );
-    return;
   }
-
-  setState(() {
-    if (itemAtual == null) {
-      carrinho[chave] = {
-        'nome': nome,
-        'preco': preco,
-        'estoque': estoque,
-        'quantidade': 1,
-        'item_id': itemId,
-        'tipo': tipo,
-      };
-    } else {
-      itemAtual['quantidade'] = quantidadeAtual + 1;
-    }
-  });
-
-  ScaffoldMessenger.of(context).showSnackBar(
-    SnackBar(
-      content: Text('$nome adicionado ao carrinho!'),
-      duration: const Duration(seconds: 1),
-    ),
-  );
-}
 
   void diminuirProduto(String nome) {
     setState(() {
@@ -147,38 +148,144 @@ void adicionarProduto(
   }
 
   void abrirCarrinho() {
-  Navigator.push(
-    context,
-    MaterialPageRoute(
-      builder: (context) => CartPage(
-        carrinho: carrinho,
-        onAdd: (chave) {
-          final item = carrinho[chave];
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => CartPage(
+          carrinho: carrinho,
+          onAdd: (chave) {
+            final item = carrinho[chave];
 
-          if (item != null) {
-            adicionarProduto(
-              item['nome'] as String,
-              item['preco'] as num,
-              item['estoque'] as num?,
-              itemId: item['item_id'] as String,
-              tipo: item['tipo'] as String,
-            );
-          }
-        },
-        onRemove: diminuirProduto,
-        onDelete: removerProduto,
+            if (item != null) {
+              adicionarProduto(
+                item['nome'] as String,
+                item['preco'] as num,
+                item['estoque'] as num?,
+                itemId: item['item_id'] as String,
+                tipo: item['tipo'] as String,
+              );
+            }
+          },
+          onRemove: diminuirProduto,
+          onDelete: removerProduto,
+        ),
       ),
-    ),
-  ).then((_) {
-    if (mounted) {
-      setState(() {});
-    }
-  });
-}
+    ).then((_) {
+      if (mounted) {
+        setState(() {});
+      }
+    });
+  }
+
+  Widget _buildMenuLateral() {
+    return Drawer(
+      child: ListView(
+        padding: EdgeInsets.zero,
+        children: [
+          DrawerHeader(
+            decoration: BoxDecoration(
+              color: Color(0xFFC62828),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                Text(
+                  'GRUPO MAVICA',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 23,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                SizedBox(height: 8),
+                Text(
+                  'MAVICA ALIMENTOS',
+                  style: TextStyle(color: Colors.white, fontSize: 16),
+                ),
+                Text(
+                  'Economia e qualidade para sua família.',
+                  style: TextStyle(color: Colors.white70, fontSize: 12),
+                ),
+              ],
+            ),
+          ),
+          ListTile(
+            leading: const Icon(Icons.home_outlined),
+            title: const Text('Início'),
+            onTap: () => Navigator.pop(context),
+          ),
+          ListTile(
+            leading: const Icon(Icons.shopping_bag_outlined),
+            title: const Text('Produtos'),
+            onTap: () {
+              Navigator.pop(context);
+              final alvo = _produtosKey.currentContext;
+              if (alvo != null) {
+                Scrollable.ensureVisible(
+                  alvo,
+                  duration: const Duration(milliseconds: 400),
+                );
+              }
+            },
+          ),
+          ListTile(
+            leading: const Icon(Icons.shopping_cart_outlined),
+            title: const Text('Carrinho'),
+            onTap: () {
+              Navigator.pop(context);
+              abrirCarrinho();
+            },
+          ),
+          ListTile(
+            leading: const Icon(Icons.chat_outlined),
+            title: const Text('Fale Conosco'),
+            onTap: () async {
+              Navigator.pop(context);
+              final uri = Uri.parse('https://wa.me/5543996638995');
+              await launchUrl(uri, mode: LaunchMode.externalApplication);
+            },
+          ),
+          ListTile(
+            leading: const Icon(Icons.settings_outlined),
+            title: const Text('Configurações'),
+            onTap: () {
+              Navigator.pop(context);
+              Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                      builder: (context) => const SettingsPage()));
+            },
+          ),
+          ListTile(
+            leading: const Icon(Icons.groups_outlined),
+            title: const Text('Grupo Mavica'),
+            onTap: () {
+              Navigator.pop(context);
+              Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                      builder: (context) => const GrupoMavicaPage()));
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: const Color(0xFFFFFAF0),
+      drawer: _buildMenuLateral(),
       appBar: AppBar(
+        leading: Builder(
+          builder: (context) => IconButton(
+            icon: const Icon(Icons.menu),
+            tooltip: "Abrir menu",
+            onPressed: () => Scaffold.of(context).openDrawer(),
+          ),
+        ),
         backgroundColor: const Color(0xFFC62828),
         foregroundColor: Colors.white,
         title: const Text(
@@ -224,62 +331,395 @@ void adicionarProduto(
         ],
       ),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.all(20),
+  controller: _homeScrollController,
+  padding: const EdgeInsets.all(20),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Container(
               width: double.infinity,
-              padding: const EdgeInsets.all(24),
+              padding: const EdgeInsets.all(22),
               decoration: BoxDecoration(
-                color: const Color(0xFFC62828),
-                borderRadius: BorderRadius.circular(18),
+                color: const Color(0xFFFFFDF8),
+                borderRadius: BorderRadius.circular(22),
+                border: Border.all(
+                  color: const Color(0xFFFFE0A3),
+                  width: 1,
+                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withOpacity(0.06),
+                    blurRadius: 15,
+                    offset: const Offset(0, 5),
+                  ),
+                ],
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    'SEJA BEM-VINDO!',
-                    style: TextStyle(
-                      color: Color(0xFFFFD54F),
-                      fontSize: 15,
-                      fontWeight: FontWeight.bold,
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 7,
+                    ),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFFFF1C2),
+                      borderRadius: BorderRadius.circular(30),
+                    ),
+                    child: const Text(
+                      'SEJA BEM-VINDO À NOSSA LOJA',
+                      style: TextStyle(
+                        color: Color(0xFF9A6200),
+                        fontSize: 14,
+                        fontWeight: FontWeight.bold,
+                        letterSpacing: 1,
+                      ),
                     ),
                   ),
-                  SizedBox(height: 12),
-                  Text(
-                    'Economia e qualidade para sua família.',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 24,
-                      fontWeight: FontWeight.bold,
-                    ),
+                  const SizedBox(height: 18),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      Expanded(
+                        flex: 3,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              'MAVICA',
+                              style: TextStyle(
+                                color: Color(0xFFC62828),
+                                fontSize: 30,
+                                fontWeight: FontWeight.w900,
+                                letterSpacing: 1,
+                              ),
+                            ),
+                            const Text(
+                              'ALIMENTOS',
+                              style: TextStyle(
+                                color: Color(0xFF333333),
+                                fontSize: 19,
+                                fontWeight: FontWeight.bold,
+                                letterSpacing: 3,
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            const Text(
+                              'Economia e qualidade para sua família.',
+                              style: TextStyle(
+                                color: Color(0xFFC62828),
+                                fontSize: 15,
+                                fontWeight: FontWeight.bold,
+                                height: 1.4,
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            const Text(
+                              'Cestas básicas e alimentos com qualidade, preço justo e atendimento de confiança.',
+                              style: TextStyle(
+                                color: Color(0xFF666666),
+                                fontSize: 14,
+                                height: 1.5,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        flex: 3,
+                        child: FutureBuilder(
+                          future: supabase
+                              .from('baskets')
+                              .select('image_url')
+                              .eq('is_active', true)
+                              .not('image_url', 'is', null)
+                              .limit(1),
+                          builder: (context, snapshot) {
+                            final List<dynamic> dados = snapshot.data ?? [];
+
+                            final imagemUrl = dados.isNotEmpty
+                                ? dados.first['image_url']?.toString()
+                                : null;
+
+                            return Container(
+                              height: 210,
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFFFF1C2),
+                                borderRadius: BorderRadius.circular(20),
+                              ),
+                              clipBehavior: Clip.antiAlias,
+                              child: imagemUrl != null && imagemUrl.isNotEmpty
+                                  ? Image.network(
+  imagemUrl,
+  width: double.infinity,
+  height: double.infinity,
+  fit: BoxFit.contain,
+  alignment: Alignment.center,
+                                      errorBuilder:
+                                          (context, error, stackTrace) {
+                                        return const Center(
+                                          child: Icon(
+                                            Icons.shopping_basket_rounded,
+                                            size: 85,
+                                            color: Color(0xFFC62828),
+                                          ),
+                                        );
+                                      },
+                                    )
+                                  : const Center(
+                                      child: Icon(
+                                        Icons.shopping_basket_rounded,
+                                        size: 85,
+                                        color: Color(0xFFC62828),
+                                      ),
+                                    ),
+                            );
+                          },
+                        ),
+                      ),
+                    ],
                   ),
-                  SizedBox(height: 10),
-                  Text(
-                    'Conheça nossas cestas básicas e produtos.',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 15,
-                    ),
+                  const SizedBox(height: 20),
+                  const Divider(color: Color(0xFFFFE0A3)),
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 14,
+                    runSpacing: 10,
+                    children: [
+                      _destaqueBanner(
+                        Icons.verified,
+                        'Qualidade',
+                      ),
+                      _destaqueBanner(
+                        Icons.sell,
+                        'Preço justo',
+                      ),
+                      _destaqueBanner(
+                        Icons.favorite,
+                        'Confiança',
+                      ),
+                    ],
                   ),
                 ],
               ),
             ),
-
-            const SizedBox(height: 28),
-
+          const SizedBox(height: 28),
             const Text(
-              'Nossos produtos',
+              'Nossas cestas',
               style: TextStyle(
+                fontSize: 24,
+                fontWeight: FontWeight.w900,
+                color: Color(0xFFC62828),
+                letterSpacing: 0.3,
+              ),
+            ),
+            const SizedBox(height: 14),
+            FutureBuilder(
+              future: supabase
+                  .from('baskets')
+                  .select('id, name, description, sale_price, image_url')
+                  .eq('is_active', true)
+                  .order('sale_price'),
+              builder: (context, snapshot) {
+                if (snapshot.connectionState == ConnectionState.waiting) {
+                  return const Center(
+                    child: CircularProgressIndicator(),
+                  );
+                }
+
+                if (snapshot.hasError) {
+                  return Text(
+                    'Erro ao carregar cestas: ${snapshot.error}',
+                  );
+                }
+
+                final cestas = snapshot.data ?? [];
+
+                if (cestas.isEmpty) {
+                  return const Text(
+                    'Nenhuma cesta cadastrada.',
+                  );
+                }
+
+
+return LayoutBuilder(
+  builder: (context, constraints) {
+    final largura = constraints.maxWidth;
+
+         final colunas = largura >= 900
+          ? 3
+          : largura < 600
+              ? 1
+              : 2;
+
+      final larguraCartao =
+          (largura - (colunas - 1) * 12) / colunas;
+
+      final alturaImagem = largura < 600 ? 190.0 : larguraCartao;
+    return GridView.builder(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      itemCount: cestas.length,
+      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: colunas,
+        crossAxisSpacing: 12,
+        mainAxisSpacing: 14,
+        mainAxisExtent: alturaImagem + 175,
+      ),
+      itemBuilder: (context, index) {
+        final cesta = cestas[index];
+
+        final nome = cesta['name'] as String;
+        final imagemUrl = cesta['image_url']?.toString();
+        final preco = (cesta['sale_price'] as num?) ?? 0;
+
+        final descricaoBanco = cesta['description'] as String?;
+
+        final descricao = descricaoBanco != null &&
+                descricaoBanco.trim().isNotEmpty
+            ? descricaoBanco
+            : 'Uma opção para sua família.';
+
+        return _Scroll3DEffect(
+  controller: _homeScrollController,
+  child: Card(
+          color: Colors.white,
+          elevation: 3,
+          shadowColor: Colors.black12,
+          margin: EdgeInsets.zero,
+          clipBehavior: Clip.antiAlias,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(18),
+            side: const BorderSide(
+              color: Color(0xFFF1E8D8),
+              width: 0.8,
+            ),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SizedBox(
+                height: alturaImagem,
+                width: double.infinity,
+                child: imagemUrl != null && imagemUrl.isNotEmpty
+                    ? Image.network(
+                        imagemUrl,
+                        fit: BoxFit.contain,
+                        errorBuilder: (context, error, stackTrace) {
+                          return Container(
+                            color: Colors.white,
+                            child: const Icon(
+                              Icons.shopping_basket_rounded,
+                              color: Color(0xFFC62828),
+                              size: 55,
+                            ),
+                          );
+                        },
+                      )
+                    : Container(
+                        color: Colors.white,
+                        child: const Icon(
+                          Icons.shopping_basket_rounded,
+                          color: Color(0xFFC62828),
+                          size: 55,
+                        ),
+                      ),
+              ),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(11, 8, 11, 10),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            nome,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w700,
+                              color: Color(0xFF292929),
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            descricao,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: Colors.grey.shade600,
+                            ),
+                          ),
+                        ],
+                      ),
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'R\$ ${preco.toStringAsFixed(2).replaceAll('.', ',')}',
+                            style: const TextStyle(
+                              fontSize: 21,
+                              fontWeight: FontWeight.w900,
+                              color: Color(0xFFC62828),
+                            ),
+                          ),
+                          const SizedBox(height: 7),
+                          SizedBox(
+                            width: double.infinity,
+                            child: ElevatedButton.icon(
+                              onPressed: () {
+                                adicionarProduto(
+                                  nome,
+                                  preco,
+                                  null,
+                                  itemId: cesta['id'].toString(),
+                                  tipo: 'basket',
+                                );
+                              },
+                              icon: const Icon(
+                                Icons.add_shopping_cart,
+                                size: 17,
+                              ),
+                              label: const Text('Adicionar'),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: const Color(0xFFC62828),
+                                foregroundColor: Colors.white,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+                    ),
+        );
+      },
+    );
+  },
+);
+
+                          },
+            ),
+            Text(
+              'Nossos produtos',
+              key: _produtosKey,
+              style: const TextStyle(
                 fontSize: 22,
                 fontWeight: FontWeight.bold,
                 color: Color(0xFF333333),
               ),
             ),
-
             const SizedBox(height: 14),
-
             Card(
               color: const Color(0xFFFFF1C2),
               child: ListTile(
@@ -304,20 +744,18 @@ void adicionarProduto(
                 ),
               ),
             ),
-
             const SizedBox(height: 14),
-
             FutureBuilder(
-             future: supabase
-    .from('products')
-    .select(
-      'id, name, sale_price, stock_quantity, category',
-    )
-    .eq('is_active', true)
-    .order('name'),
+              future: supabase
+                  .from('products')
+                  .select(
+  'id, name, sale_price, stock_quantity, category, image_url, description',
+
+                  )
+                  .eq('is_active', true)
+                  .order('name'),
               builder: (context, snapshot) {
-                if (snapshot.connectionState ==
-                    ConnectionState.waiting) {
+                if (snapshot.connectionState == ConnectionState.waiting) {
                   return const Center(
                     child: CircularProgressIndicator(),
                   );
@@ -337,13 +775,11 @@ void adicionarProduto(
                   );
                 }
 
-                final produtosFiltrados =
-                    categoriaSelecionada == 'Todos'
-                        ? produtos
-                        : produtos.where((produto) {
-                            return produto['category'] ==
-                                categoriaSelecionada;
-                          }).toList();
+                final produtosFiltrados = categoriaSelecionada == 'Todos'
+                    ? produtos
+                    : produtos.where((produto) {
+                        return produto['category'] == categoriaSelecionada;
+                      }).toList();
 
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -355,270 +791,387 @@ void adicionarProduto(
                         fontWeight: FontWeight.bold,
                       ),
                     ),
-
                     const SizedBox(height: 12),
-
                     Wrap(
                       spacing: 8,
                       runSpacing: 8,
                       children: categorias.map((categoria) {
-                        final selecionada =
-                            categoriaSelecionada == categoria;
+                        final selecionada = categoriaSelecionada == categoria;
 
                         return ChoiceChip(
-                          label: Text(categoria),
-                          selected: selecionada,
-                          selectedColor:
-                              const Color(0xFFC62828),
-                          backgroundColor:
-                              const Color(0xFFFFF1C2),
-                          labelStyle: TextStyle(
-                            color: selecionada
-                                ? Colors.white
-                                : const Color(0xFFC62828),
-                            fontWeight: FontWeight.bold,
-                          ),
-                          onSelected: (selecionado) {
-                            setState(() {
-                              categoriaSelecionada = categoria;
-                            });
-                          },
-                        );
+  label: Text(categoria),
+  selected: selecionada,
+  selectedColor: const Color(0xFFC62828),
+  backgroundColor: Colors.white,
+  elevation: selecionada ? 2 : 0,
+  pressElevation: 3,
+  side: BorderSide(
+    color: selecionada
+        ? const Color(0xFFC62828)
+        : const Color(0xFFE0E0E0),
+  ),
+  shape: RoundedRectangleBorder(
+    borderRadius: BorderRadius.circular(20),
+  ),
+  padding: const EdgeInsets.symmetric(
+    horizontal: 10,
+    vertical: 7,
+  ),
+  labelStyle: TextStyle(
+    color: selecionada
+        ? Colors.white
+        : const Color(0xFFC62828),
+    fontWeight: FontWeight.w700,
+    fontSize: 13,
+  ),
+  onSelected: (selecionado) {
+    setState(() {
+      categoriaSelecionada = categoria;
+    });
+  },
+);
                       }).toList(),
                     ),
-
                     const SizedBox(height: 20),
-
                     Text(
                       categoriaSelecionada == 'Todos'
                           ? 'Todos os produtos'
                           : categoriaSelecionada,
                       style: const TextStyle(
-                        fontSize: 18,
+                        fontSize: 20,
                         fontWeight: FontWeight.bold,
+                        color: Color(0xFF333333),
                       ),
                     ),
-
                     const SizedBox(height: 10),
-
                     if (produtosFiltrados.isEmpty)
                       const Padding(
-                        padding: EdgeInsets.all(16),
+                        padding: EdgeInsets.symmetric(vertical: 20),
                         child: Text(
                           'Nenhum produto encontrado nesta categoria.',
                         ),
                       ),
+                    LayoutBuilder(
+                      builder: (context, constraints) {
+                        final largura = constraints.maxWidth;
 
-                    ...produtosFiltrados.map<Widget>((produto) {
-                      final nome =
-                          produto['name'] ?? 'Produto';
+                        final colunas = largura >= 1000
+                            ? 4
+                            : largura >= 650
+                                ? 3
+                                : largura < 340
+                                    ? 1
+                                    : 2;
 
-                      final preco =
-                          (produto['sale_price'] as num?) ?? 0;
-
-                      final estoque =
-                          (produto['stock_quantity'] as num?) ?? 0;
-
-                      final chave = nome.toString();
-
-                      final quantidadeNoCarrinho =
-                          carrinho[chave]?['quantidade'] as int? ?? 0;
-
-                      return Card(
-                        color: Colors.white,
-                        elevation: 2,
-                        margin: const EdgeInsets.only(
-                          bottom: 10,
-                        ),
-                        child: ListTile(
-                          onTap: () {
-  Navigator.push(
-    context,
-    MaterialPageRoute(
-      builder: (context) => ProductDetailsPage(
-        nome: nome.toString(),
-        preco: preco.toDouble(),
-        estoque: estoque.toDouble(),
-      ),
-    ),
-  );
-},
-                          leading: const CircleAvatar(
-                            backgroundColor:
-                                Color(0xFFFFF1C2),
-                            child: Icon(
-                              Icons.shopping_basket,
-                              color: Color(0xFFC62828),
-                            ),
+                        return GridView.builder(
+                          shrinkWrap: true,
+                          physics: const NeverScrollableScrollPhysics(),
+                          itemCount: produtosFiltrados.length,
+                          gridDelegate:
+                              SliverGridDelegateWithFixedCrossAxisCount(
+                            crossAxisCount: colunas,
+                            crossAxisSpacing: 12,
+                            mainAxisSpacing: 14,
+                            mainAxisExtent: 345,
                           ),
-                          title: Text(
-                            nome.toString(),
-                            style: const TextStyle(
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                         subtitle: Text(
-  estoque <= 0
-      ? 'INDISPONÍVEL'
-      : 'Disponível | No carrinho: $quantidadeNoCarrinho',
-  style: TextStyle(
-    color: estoque <= 0 ? Colors.red : Colors.grey[700],
-    fontWeight:
-        estoque <= 0 ? FontWeight.bold : FontWeight.normal,
-  ),
-),
-                          trailing: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                'R\$ ${preco.toStringAsFixed(2)}',
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                  color: Color(0xFFC62828),
+                          itemBuilder: (context, index) {
+                            final produto = produtosFiltrados[index];
+
+                            final nome = produto['name'] ?? 'Produto';
+                            final preco = (produto['sale_price'] as num?) ?? 0;
+                            final estoque =
+                                (produto['stock_quantity'] as num?) ?? 0;
+                            final imagemUrl = produto['image_url']?.toString();
+                            final chave = nome.toString();
+
+                            final quantidadeNoCarrinho =
+                                carrinho[chave]?['quantidade'] as int? ?? 0;
+
+                            return _Scroll3DEffect(
+  controller: _homeScrollController,
+  child: Card(
+                              color: Colors.white,
+                              elevation: 3,
+                              shadowColor: Colors.black12,
+                              margin: EdgeInsets.zero,
+                              clipBehavior: Clip.antiAlias,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(18),
+                                side: const BorderSide(
+                                  color: Color(0xFFF1E8D8),
+                                  width: 0.8,
                                 ),
                               ),
-                              IconButton(
-  tooltip: estoque <= 0
-      ? 'Produto indisponível'
-      : 'Adicionar ao carrinho',
-  icon: Icon(
-    estoque <= 0
-        ? Icons.remove_shopping_cart
-        : Icons.add_shopping_cart,
-    color: estoque <= 0
-        ? Colors.grey
-        : const Color(0xFFC62828),
-  ),
-  onPressed: estoque <= 0
-      ? null
-      : () {
-          adicionarProduto(
-            chave,
-            preco,
-            estoque,
-            itemId: produto['id'].toString(),
-            tipo: 'product',
-          );
-        },
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  InkWell(
+                                    onTap: () {
+                                      Navigator.push(
+                                        context,
+                                        MaterialPageRoute(
+                                         builder: (context) =>
+                                            ProductDetailsPage(
+                                            nome: nome.toString(),
+                                            preco: preco.toDouble(),
+                                            estoque: estoque.toDouble(),
+                                            imagemUrl: imagemUrl,
+                                            descricao: produto['description']
+                                                    ?.toString() ??
+                                                '',
+                                            onAdd: () {
+                                              adicionarProduto(
+                                                chave,
+                                                preco,
+                                                estoque,
+                                                itemId:
+                                                    produto['id'].toString(),
+                                                tipo: 'product',
+                                              );
+                                            },
+                                          ),
+                                        ),
+                                      );
+                                    },
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        SizedBox(
+                                          height: 155,
+                                          width: double.infinity,
+                                          child: imagemUrl != null &&
+                                                  imagemUrl.isNotEmpty
+                                              ? Image.network(
+                                                  imagemUrl,
+                                                  fit: BoxFit.contain,
+                                                  errorBuilder: (context, error,
+                                                      stackTrace) {
+                                                    return Container(
+                                                      color: Colors.white,
+
+                                                      child: const Icon(
+                                                        Icons
+                                                            .shopping_basket_rounded,
+                                                        color:
+                                                            Color(0xFFC62828),
+                                                        size: 55,
+                                                      ),
+                                                    );
+                                                  },
+                                                )
+                                              : Container(
+                                                  color: Colors.white,
+                                                  child: const Icon(
+                                                    Icons
+                                                        .shopping_basket_rounded,
+                                                    color: Color(0xFFC62828),
+                                                    size: 55,
+                                                  ),
+                                                ),
+                                        ),
+                                        Padding(
+                                          padding: const EdgeInsets.fromLTRB(
+  12, 10, 12, 4),
+                                          child: Text(
+                                            nome.toString(),
+                                            maxLines: 2,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: const TextStyle(
+  fontSize: 15,
+  fontWeight: FontWeight.w700,
+  color: Color(0xFF292929),
+  height: 1.25,
+  letterSpacing: 0.1,
 ),
-                            ],
-                          ),
-                        ),
-                      );
-                    }),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  Expanded(
+                                    child: Padding(
+                                      padding: const EdgeInsets.fromLTRB(
+                                          11, 2, 11, 10),
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.spaceBetween,
+                                        children: [
+                                          Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                              Row(
+                                                children: [
+                                                  Icon(
+                                                    estoque <= 0
+                                                        ? Icons.cancel_outlined
+                                                        : Icons
+                                                            .check_circle_outline,
+                                                    size: 14,
+                                                    color: estoque <= 0
+                                                        ? Colors.red
+                                                        : Colors.green.shade700,
+                                                  ),
+                                                  const SizedBox(width: 4),
+                                                  Expanded(
+                                                    child: Text(
+                                                      estoque <= 0
+                                                          ? 'Indisponível'
+                                                          : 'Disponível',
+                                                      style: TextStyle(
+                                                        color: estoque <= 0
+                                                            ? Colors.red
+                                                            : Colors
+                                                                .green.shade700,
+                                                        fontSize: 11,
+                                                        fontWeight:
+                                                            FontWeight.bold,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                              if (quantidadeNoCarrinho > 0)
+                                                Text(
+                                                  'No carrinho: $quantidadeNoCarrinho',
+                                                  style: TextStyle(
+                                                    color: Colors.grey.shade600,
+                                                    fontSize: 11,
+                                                  ),
+                                                ),
+                                            ],
+                                          ),
+                                          Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                              Text(
+                                                'R\$ ${preco.toStringAsFixed(2).replaceAll('.', ',')}',
+                                                style: const TextStyle(
+                                                  fontSize: 21,
+fontWeight: FontWeight.w900,
+color: Color(0xFFC62828),
+letterSpacing: -0.4,
+                                                ),
+                                              ),
+                                              const SizedBox(height: 7),
+                                              SizedBox(
+                                                width: double.infinity,
+                                                child: ElevatedButton.icon(
+                                                  onPressed: estoque <= 0
+                                                      ? null
+                                                      : () {
+                                                          adicionarProduto(
+                                                            chave,
+                                                            preco,
+                                                            estoque,
+                                                            itemId:
+                                                                produto['id']
+                                                                    .toString(),
+                                                            tipo: 'product',
+                                                          );
+                                                        },
+                                                  icon: const Icon(
+                                                    Icons.add_shopping_cart,
+                                                    size: 17,
+                                                  ),
+                                                  label: const Text(
+  'Adicionar',
+  style: TextStyle(
+    fontSize: 13,
+    fontWeight: FontWeight.w700,
+  ),
+),
+                                                  style:
+                                                      ElevatedButton.styleFrom(
+                                                    backgroundColor:
+                                                        const Color(0xFFC62828),
+                                                    foregroundColor:
+                                                        Colors.white,
+                                                    disabledBackgroundColor:
+                                                        Colors.grey.shade300,
+                                                    disabledForegroundColor:
+                                                        Colors.grey,
+                                                    padding: const EdgeInsets
+                                                        .symmetric(
+                                                      vertical: 11,
+                                                    ),
+                                                    shape:
+                                                        RoundedRectangleBorder(
+                                                      borderRadius:
+                                                          BorderRadius.circular(12),
+                                                    ),
+                                                  ),
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ],
+                                      ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            );
+                          },
+                        );
+                      },
+                    ),
                   ],
                 );
               },
             ),
 
-            const SizedBox(height: 28),
-
-            const Text(
-              'Nossas cestas',
-              style: TextStyle(
-                fontSize: 22,
-                fontWeight: FontWeight.bold,
-                color: Color(0xFF333333),
+            const SizedBox(height: 24),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(18),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFFF1C2),
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(
+                  color: const Color(0xFFFFD54F),
+                ),
               ),
-            ),
-
-            const SizedBox(height: 14),
-
-            FutureBuilder(
-              future: supabase
-                  .from('baskets')
-                  .select('id, name, description, sale_price')
-                  .eq('is_active', true)
-                  .order('name'),
-              builder: (context, snapshot) {
-                if (snapshot.connectionState ==
-                    ConnectionState.waiting) {
-                  return const Center(
-                    child: CircularProgressIndicator(),
-                  );
-                }
-
-                if (snapshot.hasError) {
-                  return Text(
-                    'Erro ao carregar cestas: ${snapshot.error}',
-                  );
-                }
-
-                final cestas = snapshot.data ?? [];
-
-                if (cestas.isEmpty) {
-                  return const Text(
-                    'Nenhuma cesta cadastrada.',
-                  );
-                }
-
-                return Column(
-                  children: cestas.map<Widget>((cesta) {
-                    final nome = cesta['name'] as String;
-
-                    final preco =
-                        (cesta['sale_price'] as num?) ?? 0;
-
-                    final descricaoBanco =
-                        cesta['description'] as String?;
-
-                    final descricao =
-                        descricaoBanco != null &&
-                                descricaoBanco.trim().isNotEmpty
-                            ? descricaoBanco
-                            : 'Uma opção para sua família.';
-
-                    return Card(
-                      color: Colors.white,
-                      elevation: 2,
-                      margin: const EdgeInsets.only(
-                        bottom: 12,
-                      ),
-                      child: ListTile(
-                        contentPadding:
-                            const EdgeInsets.all(14),
-                        leading: const CircleAvatar(
-                          backgroundColor: Color(0xFFFFF1C2),
-                          child: Icon(
-                            Icons.shopping_basket,
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.local_shipping,
+                    color: Color(0xFFC62828),
+                    size: 34,
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Receba em sua casa!',
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
                             color: Color(0xFFC62828),
                           ),
                         ),
-                        title: Text(
-                          nome,
-                          style: const TextStyle(
-                            fontWeight: FontWeight.bold,
+                        SizedBox(height: 5),
+                        Text(
+                          'Entrega por R\$ 3,00 ou retirada gratuita.',
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: Color(0xFF5D4930),
                           ),
                         ),
-                        subtitle: Text(
-                          '$descricao\nR\$ ${preco.toStringAsFixed(2)}',
-                        ),
-                        isThreeLine: true,
-                        trailing: IconButton(
-  tooltip: 'Adicionar cesta ao carrinho',
-  icon: const Icon(
-    Icons.add_shopping_cart,
-    color: Color(0xFFC62828),
-  ),
-  onPressed: () {
-    adicionarProduto(
-      nome,
-      preco,
-      null,
-      itemId: cesta['id'].toString(),
-      tipo: 'basket',
-    );
-  },
-),
-                        ),
-                      );
-                  }).toList(),
-                );
-              },
+                      ],
+                    ),
+                  ),
+                ],
+              ),
             ),
-
             const SizedBox(height: 24),
-
             const Center(
               child: Text(
                 'MAVICA ALIMENTOS',
@@ -634,19 +1187,146 @@ void adicionarProduto(
       ),
     );
   }
+    @override
+  void dispose() {
+    _homeScrollController.dispose();
+    super.dispose();
+  }
 }
 
+Widget _destaqueBanner(IconData icone, String texto) {
+  return Container(
+    padding: const EdgeInsets.symmetric(
+      horizontal: 10,
+      vertical: 8,
+    ),
+    decoration: BoxDecoration(
+      color: const Color(0xFFC62828),
+      borderRadius: BorderRadius.circular(30),
+      border: Border.all(
+        color: const Color(0xFFFFD54F),
+        width: 1,
+      ),
+    ),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(
+          icone,
+          color: const Color(0xFFFFD54F),
+          size: 16,
+        ),
+        const SizedBox(width: 5),
+        Text(
+          texto,
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 13,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+class _Scroll3DEffect extends StatefulWidget {
+  final ScrollController controller;
+  final Widget child;
+
+  const _Scroll3DEffect({
+    required this.controller,
+    required this.child,
+  });
+
+  @override
+  State<_Scroll3DEffect> createState() => _Scroll3DEffectState();
+}
+
+class _Scroll3DEffectState extends State<_Scroll3DEffect> {
+  final GlobalKey _cardKey = GlobalKey();
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: widget.controller,
+            child: RepaintBoundary(
+        child: KeyedSubtree(
+          key: _cardKey,
+          child: widget.child,
+        ),
+      ),
+      builder: (context, child) {
+        double opacidade = 1;
+        double escala = 1;
+        double inclinacao = 0;
+
+        final objeto = _cardKey.currentContext?.findRenderObject();
+
+        if (objeto is RenderBox && objeto.hasSize) {
+          final topo = objeto.localToGlobal(Offset.zero).dy;
+          final altura = objeto.size.height;
+          final alturaTela = MediaQuery.of(context).size.height;
+
+          final centroCartao = topo + altura / 2;
+          final centroTela = alturaTela / 2;
+
+          final distancia =
+              ((centroCartao - centroTela).abs() / centroTela)
+                  .clamp(0.0, 1.0).toDouble();
+
+          final profundidade = 1.0 - distancia;
+
+          final limiteSuperior = MediaQuery.of(context).padding.top +
+              kToolbarHeight;
+
+          final limiteInferior = alturaTela;
+
+          final entrada =
+              ((topo + altura - limiteSuperior) / 120).clamp(0.0, 1.0).toDouble();
+          final saida =
+              ((limiteInferior - topo) / 120).clamp(0.0, 1.0).toDouble();
+
+          opacidade = entrada < saida ? entrada : saida;
+         escala = 0.65 + (0.35 * profundidade);
+
+         inclinacao = ((centroCartao - centroTela) /
+        alturaTela *
+        -0.50)
+    .clamp(-0.50, 0.50).toDouble();
+        }
+
+        return Opacity(
+          opacity: opacidade,
+          child: Transform(
+            alignment: Alignment.center,
+            transform: Matrix4.identity()
+              ..setEntry(3, 2, 0.001)
+              ..rotateX(inclinacao)
+              ..scale(escala),
+            child: child,
+          ),
+        );
+      },
+    );
+  }
+}
 
 class ProductDetailsPage extends StatelessWidget {
   final String nome;
   final double preco;
   final double estoque;
-
-  const ProductDetailsPage({
+  final String? imagemUrl;
+  final String descricao;
+  final VoidCallback onAdd;
+    const ProductDetailsPage({
     super.key,
     required this.nome,
     required this.preco,
     required this.estoque,
+    this.imagemUrl,
+    required this.descricao,
+    required this.onAdd,
   });
 
   @override
@@ -666,11 +1346,35 @@ class ProductDetailsPage extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             const SizedBox(height: 30),
-            const Icon(
-              Icons.shopping_basket,
-              size: 100,
-              color: Color(0xFFC62828),
-            ),
+                          Container(
+                height: 260,
+                width: double.infinity,
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(
+                    color: const Color(0xFFF1E8D8),
+                  ),
+                ),
+                child: imagemUrl != null && imagemUrl!.isNotEmpty
+                    ? Image.network(
+                        imagemUrl!,
+                        fit: BoxFit.contain,
+                        errorBuilder: (context, error, stackTrace) {
+                          return const Icon(
+                            Icons.shopping_basket_rounded,
+                            size: 90,
+                            color: Color(0xFFC62828),
+                          );
+                        },
+                      )
+                    : const Icon(
+                        Icons.shopping_basket_rounded,
+                        size: 90,
+                        color: Color(0xFFC62828),
+                      ),
+              ),
             const SizedBox(height: 25),
             Text(
               nome,
@@ -679,10 +1383,22 @@ class ProductDetailsPage extends StatelessWidget {
                 fontSize: 24,
                 fontWeight: FontWeight.bold,
               ),
-            ),
-            const SizedBox(height: 20),
-            Text(
-              'R\$ ${preco.toStringAsFixed(2).replaceAll('.', ',')}',
+                          ),
+              if (descricao.trim().isNotEmpty) ...[
+                const SizedBox(height: 12),
+                Text(
+                  descricao,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontSize: 15,
+                    color: Color(0xFF666666),
+                    height: 1.5,
+                  ),
+                ),
+              ],
+              const SizedBox(height: 20),
+              Text(
+                'R\$ ${preco.toStringAsFixed(2).replaceAll('.', ',')}',
               textAlign: TextAlign.center,
               style: const TextStyle(
                 fontSize: 28,
@@ -702,6 +1418,21 @@ class ProductDetailsPage extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 25),
+            ElevatedButton.icon(
+              onPressed: disponivel
+                  ? () {
+                      onAdd();
+                    }
+                  : null,
+              icon: const Icon(Icons.add_shopping_cart),
+              label: const Text('ADICIONAR AO CARRINHO'),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFFC62828),
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(vertical: 16),
+              ),
+            ),
+            const SizedBox(height: 25),
             const Text(
               'MAVICA ALIMENTOS',
               textAlign: TextAlign.center,
@@ -718,11 +1449,7 @@ class ProductDetailsPage extends StatelessWidget {
   }
 }
 
-
-
-
 class CartPage extends StatefulWidget {
-  
   final Map<String, Map<String, dynamic>> carrinho;
   final ValueChanged<String> onAdd;
   final ValueChanged<String> onRemove;
@@ -764,12 +1491,11 @@ class _CartPageState extends State<CartPage> {
     final total = carrinho.values.fold<num>(
       0,
       (soma, item) =>
-          soma +
-          (item['preco'] as num) *
-              (item['quantidade'] as int),
+          soma + (item['preco'] as num) * (item['quantidade'] as int),
     );
 
     return Scaffold(
+      backgroundColor: const Color(0xFFFFFBF2),
       appBar: AppBar(
         title: const Text(
           'Meu carrinho',
@@ -814,12 +1540,12 @@ class _CartPageState extends State<CartPage> {
               children: [
                 Expanded(
                   child: ListView.builder(
-                   itemCount: produtos.length,
+                    itemCount: produtos.length,
                     itemBuilder: (context, index) {
                       final entry = produtos[index];
-final chave = entry.key;
-final item = entry.value;
-final nome = item['nome'] as String;
+                      final chave = entry.key;
+                      final item = entry.value;
+                      final nome = item['nome'] as String;
                       final quantidade = item['quantidade'] as int;
                       final preco = item['preco'] as num;
 
@@ -839,78 +1565,75 @@ final nome = item['nome'] as String;
                             'R\$ ${preco.toStringAsFixed(2)} cada',
                           ),
                           leading: IconButton(
-  icon: const Icon(Icons.remove),
-  onPressed: () => diminuir(chave),
-),
-trailing: Row(
-  mainAxisSize: MainAxisSize.min,
-  children: [
-    Text('$quantidade'),
-    IconButton(
-      icon: const Icon(Icons.add),
-      onPressed: () => adicionar(chave),
-    ),
-    IconButton(
-      icon: const Icon(
-        Icons.delete,
-        color: Colors.red,
-      ),
-      onPressed: () => excluir(chave),
-    ),
-  ],
-),
+                            icon: const Icon(Icons.remove),
+                            onPressed: () => diminuir(chave),
+                          ),
+                          trailing: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text('$quantidade'),
+                              IconButton(
+                                icon: const Icon(Icons.add),
+                                onPressed: () => adicionar(chave),
+                              ),
+                              IconButton(
+                                icon: const Icon(
+                                  Icons.delete,
+                                  color: Colors.red,
+                                ),
+                                onPressed: () => excluir(chave),
+                              ),
+                            ],
+                          ),
                         ),
                       );
                     },
                   ),
                 ),
-                
-Padding(
-  padding: const EdgeInsets.all(20),
-  child: Column(
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      Text(
-        'Subtotal: R\$ ${total.toStringAsFixed(2)}',
-        style: const TextStyle(
-          fontSize: 23,
-          fontWeight: FontWeight.bold,
-          color: Color(0xFFC62828),
-        ),
-      ),
-      const SizedBox(height: 15),
-      SizedBox(
-        width: double.infinity,
-        child: ElevatedButton.icon( 
-          onPressed: () {
-            Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (context) => CheckoutPage(
-                  carrinho: carrinho,
+                Padding(
+                  padding: const EdgeInsets.all(20),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        'Subtotal: R\$ ${total.toStringAsFixed(2)}',
+                        style: const TextStyle(
+                          fontSize: 23,
+                          fontWeight: FontWeight.bold,
+                          color: Color(0xFFC62828),
+                        ),
+                      ),
+                      const SizedBox(height: 15),
+                      SizedBox(
+                        width: double.infinity,
+                        child: ElevatedButton.icon(
+                          onPressed: () {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (context) => CheckoutPage(
+                                  carrinho: carrinho,
+                                ),
+                              ),
+                            );
+                          },
+                          icon: const Icon(Icons.shopping_bag),
+                          label: const Text('Finalizar compra'),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: const Color(0xFFC62828),
+                            foregroundColor: Colors.white,
+                            padding: const EdgeInsets.all(16),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-            );
-          },
-          icon: const Icon(Icons.shopping_bag),
-          label: const Text('Finalizar compra'),
-          style: ElevatedButton.styleFrom(
-            backgroundColor: const Color(0xFFC62828),
-            foregroundColor: Colors.white,
-            padding: const EdgeInsets.all(16),
-          ),
-        ),
-      ),
-    ],
-  ),
-),
-
               ],
             ),
     );
   }
 }
-
 
 class CheckoutPage extends StatefulWidget {
   final Map<String, Map<String, dynamic>> carrinho;
@@ -1004,9 +1727,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
     return widget.carrinho.values.fold<num>(
       0,
       (soma, item) =>
-          soma +
-          (item['preco'] as num) *
-              (item['quantidade'] as int),
+          soma + (item['preco'] as num) * (item['quantidade'] as int),
     );
   }
 
@@ -1015,83 +1736,82 @@ class _CheckoutPageState extends State<CheckoutPage> {
   num get total => subtotal + taxaEntrega;
 
   Future<void> finalizarCompra() async {
-  final usuario = supabase.auth.currentUser;
+    final usuario = supabase.auth.currentUser;
 
-  if (usuario == null) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Faça login para realizar o pedido.'),
-      ),
-    );
-    return;
-  }
-
-  if (widget.carrinho.isEmpty) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Seu carrinho está vazio.'),
-      ),
-    );
-    return;
-  }
-
-  if (recebimento == 'entrega') {
-    if (nomeController.text.trim().isEmpty ||
-        ruaController.text.trim().isEmpty ||
-        numeroController.text.trim().isEmpty ||
-        bairroController.text.trim().isEmpty) {
+    if (usuario == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Preencha nome, rua, número e bairro.'),
+          content: Text('Faça login para realizar o pedido.'),
         ),
       );
       return;
     }
-  }
 
-  setState(() => salvando = true);
+    if (widget.carrinho.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Seu carrinho está vazio.'),
+        ),
+      );
+      return;
+    }
 
-  try {
-    String? enderecoId;
-
-    // 1. Salvar ou atualizar o endereço de entrega.
     if (recebimento == 'entrega') {
-      final dadosEndereco = {
-        'customer_id': usuario.id,
-        'recipient_name': nomeController.text.trim(),
-        'phone': telefoneController.text.trim(),
-        'postal_code': cepController.text.trim(),
-        'street': ruaController.text.trim(),
-        'number': numeroController.text.trim(),
-        'complement': complementoController.text.trim(),
-        'neighborhood': bairroController.text.trim(),
-        'city': 'Londrina',
-        'state': 'PR',
-        'reference': referenciaController.text.trim(),
-      };
-
-      if (endereco != null) {
-        final atualizado = await supabase
-            .from('customer_addresses')
-            .update(dadosEndereco)
-            .eq('id', endereco!['id'])
-            .eq('customer_id', usuario.id)
-            .select('id')
-            .single();
-
-        enderecoId = atualizado['id'].toString();
-      } else {
-        final cadastrado = await supabase
-            .from('customer_addresses')
-            .insert(dadosEndereco)
-            .select('id')
-            .single();
-
-        enderecoId = cadastrado['id'].toString();
+      if (nomeController.text.trim().isEmpty ||
+          ruaController.text.trim().isEmpty ||
+          numeroController.text.trim().isEmpty ||
+          bairroController.text.trim().isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Preencha nome, rua, número e bairro.'),
+          ),
+        );
+        return;
       }
     }
 
-    
+    setState(() => salvando = true);
+
+    try {
+      String? enderecoId;
+
+      // 1. Salvar ou atualizar o endereço de entrega.
+      if (recebimento == 'entrega') {
+        final dadosEndereco = {
+          'customer_id': usuario.id,
+          'recipient_name': nomeController.text.trim(),
+          'phone': telefoneController.text.trim(),
+          'postal_code': cepController.text.trim(),
+          'street': ruaController.text.trim(),
+          'number': numeroController.text.trim(),
+          'complement': complementoController.text.trim(),
+          'neighborhood': bairroController.text.trim(),
+          'city': 'Londrina',
+          'state': 'PR',
+          'reference': referenciaController.text.trim(),
+        };
+
+        if (endereco != null) {
+          final atualizado = await supabase
+              .from('customer_addresses')
+              .update(dadosEndereco)
+              .eq('id', endereco!['id'])
+              .eq('customer_id', usuario.id)
+              .select('id')
+              .single();
+
+          enderecoId = atualizado['id'].toString();
+        } else {
+          final cadastrado = await supabase
+              .from('customer_addresses')
+              .insert(dadosEndereco)
+              .select('id')
+              .single();
+
+          enderecoId = cadastrado['id'].toString();
+        }
+      }
+
       // 2. Preparar os itens para a função do Supabase.
       final itens = widget.carrinho.values.map((item) {
         return {
@@ -1113,51 +1833,51 @@ class _CheckoutPageState extends State<CheckoutPage> {
         },
       );
 
-
-    if (!mounted) return;
+      if (!mounted) return;
 
 // Limpar o carrinho após salvar o pedido.
-widget.carrinho.clear();
+      widget.carrinho.clear();
 
 // Atualizar a tela principal.
-setState(() {});
+      setState(() {});
 
 // 4. Mostrar confirmação.
-    await showDialog<void>(
-      context: context,
-      barrierDismissible: false,
-      builder: (context) => AlertDialog(
-        title: const Text('Pedido realizado!'),
-        content: Text(
-          'Seu pedido nº ${pedido['order_number']} foi registrado com sucesso.',
-        ),
-        actions: [
-          ElevatedButton(
-            onPressed: () {
-              Navigator.of(context).pop();
-              Navigator.of(context).popUntil(
-                (route) => route.isFirst,
-              );
-            },
-            child: const Text('Voltar à loja'),
+      await showDialog<void>(
+        context: context,
+        barrierDismissible: false,
+        builder: (context) => AlertDialog(
+          title: const Text('Pedido realizado!'),
+          content: Text(
+            'Seu pedido nº ${pedido['order_number']} foi registrado com sucesso.',
           ),
-        ],
-      ),
-    );
-  } catch (e) {
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Não foi possível registrar o pedido: $e'),
+          actions: [
+            ElevatedButton(
+              onPressed: () {
+                Navigator.of(context).pop();
+                Navigator.of(context).popUntil(
+                  (route) => route.isFirst,
+                );
+              },
+              child: const Text('Voltar à loja'),
+            ),
+          ],
         ),
       );
-    }
-  } finally {
-    if (mounted) {
-      setState(() => salvando = false);
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Não foi possível registrar o pedido: $e'),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => salvando = false);
+      }
     }
   }
-}
+
   @override
   Widget build(BuildContext context) {
     if (carregando) {
@@ -1175,7 +1895,7 @@ setState(() {});
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(20),
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.center,
           children: [
             const Text(
               'Forma de recebimento',
@@ -1316,16 +2036,14 @@ setState(() {});
           Text(
             titulo,
             style: TextStyle(
-              fontWeight:
-                  destaque ? FontWeight.bold : FontWeight.normal,
+              fontWeight: destaque ? FontWeight.bold : FontWeight.normal,
               fontSize: destaque ? 21 : 16,
             ),
           ),
           Text(
             'R\$ ${valor.toStringAsFixed(2)}',
             style: TextStyle(
-              fontWeight:
-                  destaque ? FontWeight.bold : FontWeight.normal,
+              fontWeight: destaque ? FontWeight.bold : FontWeight.normal,
               fontSize: destaque ? 21 : 16,
               color: destaque ? const Color(0xFFC62828) : null,
             ),
@@ -1345,7 +2063,6 @@ class RegisterPage extends StatefulWidget {
 }
 
 class _RegisterPageState extends State<RegisterPage> {
-
   final _formKey = GlobalKey<FormState>();
 
   final nomeController = TextEditingController();
@@ -1432,7 +2149,6 @@ class _RegisterPageState extends State<RegisterPage> {
                 ),
               ),
               const SizedBox(height: 24),
-
               TextFormField(
                 controller: nomeController,
                 decoration: const InputDecoration(
@@ -1440,13 +2156,11 @@ class _RegisterPageState extends State<RegisterPage> {
                   border: OutlineInputBorder(),
                   prefixIcon: Icon(Icons.person),
                 ),
-                validator: (valor) =>
-                    valor == null || valor.trim().isEmpty
-                        ? 'Informe seu nome completo'
-                        : null,
+                validator: (valor) => valor == null || valor.trim().isEmpty
+                    ? 'Informe seu nome completo'
+                    : null,
               ),
               const SizedBox(height: 16),
-
               TextFormField(
                 controller: telefoneController,
                 keyboardType: TextInputType.phone,
@@ -1457,7 +2171,6 @@ class _RegisterPageState extends State<RegisterPage> {
                 ),
               ),
               const SizedBox(height: 16),
-
               TextFormField(
                 controller: emailController,
                 keyboardType: TextInputType.emailAddress,
@@ -1466,15 +2179,12 @@ class _RegisterPageState extends State<RegisterPage> {
                   border: OutlineInputBorder(),
                   prefixIcon: Icon(Icons.email),
                 ),
-                validator: (valor) =>
-                    valor == null ||
-                            !RegExp(r'^[^@]+@[^@]+\.[^@]+$')
-                                .hasMatch(valor.trim())
-                        ? 'Informe um e-mail válido'
-                        : null,
+                validator: (valor) => valor == null ||
+                        !RegExp(r'^[^@]+@[^@]+\.[^@]+$').hasMatch(valor.trim())
+                    ? 'Informe um e-mail válido'
+                    : null,
               ),
               const SizedBox(height: 16),
-
               TextFormField(
                 controller: senhaController,
                 obscureText: ocultarSenha,
@@ -1484,9 +2194,7 @@ class _RegisterPageState extends State<RegisterPage> {
                   prefixIcon: const Icon(Icons.lock),
                   suffixIcon: IconButton(
                     icon: Icon(
-                      ocultarSenha
-                          ? Icons.visibility
-                          : Icons.visibility_off,
+                      ocultarSenha ? Icons.visibility : Icons.visibility_off,
                     ),
                     onPressed: () {
                       setState(() {
@@ -1495,13 +2203,11 @@ class _RegisterPageState extends State<RegisterPage> {
                     },
                   ),
                 ),
-                validator: (valor) =>
-                    valor == null || valor.length < 6
-                        ? 'A senha precisa ter pelo menos 6 caracteres'
-                        : null,
+                validator: (valor) => valor == null || valor.length < 6
+                    ? 'A senha precisa ter pelo menos 6 caracteres'
+                    : null,
               ),
               const SizedBox(height: 24),
-
               SizedBox(
                 width: double.infinity,
                 height: 50,
@@ -1569,8 +2275,7 @@ class _LoginPageState extends State<LoginPage> {
   }
 
   Future<void> entrar() async {
-    if (emailController.text.trim().isEmpty ||
-        senhaController.text.isEmpty) {
+    if (emailController.text.trim().isEmpty || senhaController.text.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Preencha o e-mail e a senha.')),
       );
@@ -1661,9 +2366,7 @@ class _LoginPageState extends State<LoginPage> {
                     prefixIcon: const Icon(Icons.lock),
                     suffixIcon: IconButton(
                       icon: Icon(
-                        ocultarSenha
-                            ? Icons.visibility
-                            : Icons.visibility_off,
+                        ocultarSenha ? Icons.visibility : Icons.visibility_off,
                       ),
                       onPressed: () {
                         setState(() {
@@ -1711,10 +2414,10 @@ class AccountPage extends StatefulWidget {
 class _AccountPageState extends State<AccountPage> {
   bool carregando = true;
   String nome = '';
-String telefone = '';
-String email = '';
-bool administrador = false;
-String? erro;
+  String telefone = '';
+  String email = '';
+  bool administrador = false;
+  String? erro;
   @override
   void initState() {
     super.initState();
@@ -1743,18 +2446,18 @@ String? erro;
       if (!mounted) return;
 
       setState(() {
-  nome = perfil?['full_name'] ?? 'Nome não informado';
-  telefone = perfil?['phone'] ?? 'Telefone não informado';
-  email = usuario.email ?? 'E-mail não informado';
+        nome = perfil?['full_name'] ?? 'Nome não informado';
+        telefone = perfil?['phone'] ?? 'Telefone não informado';
+        email = usuario.email ?? 'E-mail não informado';
 
-  final cargo = perfil?['role']?.toString();
-  final ativo = perfil?['is_active'] == true;
+        final cargo = perfil?['role']?.toString();
+        final ativo = perfil?['is_active'] == true;
 
-  administrador = ativo &&
-      (cargo == 'admin_geral' || cargo == 'admin_operacional');
+        administrador =
+            ativo && (cargo == 'admin_geral' || cargo == 'admin_operacional');
 
-  carregando = false;
-});
+        carregando = false;
+      });
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -1764,7 +2467,6 @@ String? erro;
     }
   }
 
-  
   Future<void> editarDados() async {
     final usuario = supabase.auth.currentUser;
 
@@ -1805,7 +2507,6 @@ String? erro;
               child: const Text('CANCELAR'),
             ),
             ElevatedButton(
-              
               onPressed: () async {
                 final novoNome = nomeController.text.trim();
                 final novoTelefone = telefoneController.text.trim();
@@ -1852,7 +2553,6 @@ String? erro;
                   );
                 }
               },
-
               child: const Text('SALVAR'),
             ),
           ],
@@ -1927,8 +2627,7 @@ String? erro;
                         title: const Text('Telefone'),
                         subtitle: Text(telefone),
                       ),
-
-                                           ElevatedButton.icon(
+                      ElevatedButton.icon(
                         onPressed: () {
                           Navigator.push(
                             context,
@@ -1946,26 +2645,26 @@ String? erro;
                         ),
                       ),
                       const SizedBox(height: 12),
-if (administrador) ...[
-  ElevatedButton.icon(
-    onPressed: () {
-      Navigator.push(
-        context,
-        MaterialPageRoute(
-          builder: (context) => const AdminPage(),
-        ),
-      );
-    },
-    icon: const Icon(Icons.admin_panel_settings),
-    label: const Text('PAINEL ADMINISTRATIVO'),
-    style: ElevatedButton.styleFrom(
-      backgroundColor: const Color(0xFF333333),
-      foregroundColor: Colors.white,
-      padding: const EdgeInsets.all(16),
-    ),
-  ),
-  const SizedBox(height: 12),
-],
+                      if (administrador) ...[
+                        ElevatedButton.icon(
+                          onPressed: () {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (context) => const AdminPage(),
+                              ),
+                            );
+                          },
+                          icon: const Icon(Icons.admin_panel_settings),
+                          label: const Text('PAINEL ADMINISTRATIVO'),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: const Color(0xFF333333),
+                            foregroundColor: Colors.white,
+                            padding: const EdgeInsets.all(16),
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                      ],
                       ElevatedButton.icon(
                         onPressed: editarDados,
                         icon: const Icon(Icons.edit),
@@ -1979,7 +2678,6 @@ if (administrador) ...[
                       const SizedBox(height: 12),
                       ElevatedButton.icon(
                         onPressed: sairDaConta,
-
                         icon: const Icon(Icons.logout),
                         label: const Text('SAIR DA CONTA'),
                         style: ElevatedButton.styleFrom(
@@ -1995,7 +2693,6 @@ if (administrador) ...[
   }
 }
 
-
 class OrdersPage extends StatefulWidget {
   const OrdersPage({super.key});
 
@@ -2006,7 +2703,8 @@ class OrdersPage extends StatefulWidget {
 class _OrdersPageState extends State<OrdersPage> {
   bool carregando = true;
   String? erro;
-  List<Map<String, dynamic>> pedidos = [];String? pedidoConfirmandoId;
+  List<Map<String, dynamic>> pedidos = [];
+  String? pedidoConfirmandoId;
 
   @override
   void initState() {
@@ -2182,14 +2880,13 @@ class _OrdersPageState extends State<OrdersPage> {
                         itemCount: pedidos.length,
                         itemBuilder: (context, index) {
                           final pedido = pedidos[index];
-
                           return Card(
                             margin: const EdgeInsets.only(bottom: 16),
                             elevation: 3,
                             child: Padding(
                               padding: const EdgeInsets.all(16),
                               child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
+                                crossAxisAlignment: CrossAxisAlignment.center,
                                 children: [
                                   Text(
                                     'Pedido #${pedido['order_number'] ?? ''}',
@@ -2236,8 +2933,6 @@ class _OrdersPageState extends State<OrdersPage> {
   }
 }
 
-
-
 class AdminPage extends StatefulWidget {
   const AdminPage({super.key});
 
@@ -2248,7 +2943,56 @@ class AdminPage extends StatefulWidget {
 class _AdminPageState extends State<AdminPage> {
   bool carregando = true;
   String? erro;
-  List<Map<String, dynamic>> pedidos = [];  String? pedidoConfirmandoId;
+  List<Map<String, dynamic>> pedidos = [];
+  String? pedidoConfirmandoId;
+  String filtroStatus = 'todos';
+  String buscaPedido = '';
+  String abaPedidos = 'ativos';
+  List<Map<String, dynamic>> get pedidosFiltrados {
+    final termo = buscaPedido.trim().toLowerCase();
+
+    return pedidos.where((pedido) {
+      final status = pedido['status']?.toString() ?? '';
+      final correspondeAba = abaPedidos == 'ativos'
+          ? status != 'concluido' && status != 'cancelado'
+          : status == 'concluido' || status == 'cancelado';
+      final nome =
+          pedido['customer']?['full_name']?.toString().toLowerCase() ?? '';
+      final numero = pedido['order_number']?.toString().toLowerCase() ?? '';
+
+      final correspondeBusca =
+          termo.isEmpty || nome.contains(termo) || numero.contains(termo);
+
+      bool correspondeStatus;
+
+      if (filtroStatus == 'todos') {
+        correspondeStatus = true;
+      } else if (filtroStatus == 'prontos') {
+        correspondeStatus =
+            status == 'pronto_para_retirada' || status == 'saiu_para_entrega';
+      } else {
+        correspondeStatus = status == filtroStatus;
+      }
+
+      return correspondeAba && correspondeBusca && correspondeStatus;
+    }).toList();
+  }
+
+  int contarPedidos(String filtro) {
+    if (filtro == 'todos') return pedidos.length;
+
+    if (filtro == 'prontos') {
+      return pedidos.where((pedido) {
+        final status = pedido['status']?.toString() ?? '';
+        return status == 'pronto_para_retirada' ||
+            status == 'saiu_para_entrega';
+      }).length;
+    }
+
+    return pedidos.where((pedido) {
+      return pedido['status']?.toString() == filtro;
+    }).length;
+  }
 
   @override
   void initState() {
@@ -2266,12 +3010,12 @@ class _AdminPageState extends State<AdminPage> {
       final resposta = await supabase
           .from('orders')
           .select(
-  'id, order_number, customer_id, status, fulfillment, total, '
-  'payment_status, payment_method, created_at, '
-  'customer:profiles(full_name, phone), '
-'address:customer_addresses(recipient_name, phone, postal_code, street, number, complement, neighborhood, city, state, reference), '
-'items:order_items(id, item_description, quantity, unit_price, line_total)',
-)
+            'id, order_number, customer_id, status, fulfillment, total, '
+            'payment_status, payment_method, created_at, '
+            'customer:profiles(full_name, phone), '
+            'address:customer_addresses(recipient_name, phone, postal_code, street, number, complement, neighborhood, city, state, reference), '
+            'items:order_items(id, item_description, quantity, unit_price, line_total)',
+          )
           .order('created_at', ascending: false);
 
       if (!mounted) return;
@@ -2295,70 +3039,147 @@ class _AdminPageState extends State<AdminPage> {
     return 'R\$ ${numero.toStringAsFixed(2).replaceAll('.', ',')}';
   }
 
-Future<void> confirmarPedido(String pedidoId) async {
-  final confirmar = await showDialog<bool>(
-    context: context,
-    builder: (dialogContext) => AlertDialog(
-      title: const Text('Confirmar pedido'),
-      content: const Text(
-        'Deseja confirmar este pedido? O estoque será verificado '
-        'e atualizado automaticamente.',
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(dialogContext, false),
-          child: const Text('CANCELAR'),
+  Future<void> confirmarPedido(String pedidoId) async {
+    final confirmar = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Confirmar pedido'),
+        content: const Text(
+          'Deseja confirmar este pedido? O estoque será verificado '
+          'e atualizado automaticamente.',
         ),
-        ElevatedButton(
-          onPressed: () => Navigator.pop(dialogContext, true),
-          child: const Text('CONFIRMAR'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('CANCELAR'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('CONFIRMAR'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmar != true || !mounted) return;
+
+    setState(() {
+      pedidoConfirmandoId = pedidoId;
+    });
+
+    try {
+      await supabase.rpc(
+        'confirm_order_with_stock',
+        params: {
+          'p_order_id': pedidoId,
+        },
+      );
+
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Pedido confirmado e estoque atualizado!'),
+          backgroundColor: Colors.green,
         ),
-      ],
-    ),
-  );
+      );
 
-  if (confirmar != true || !mounted) return;
+      await carregarPedidos();
+    } catch (e) {
+      if (!mounted) return;
 
-  setState(() {
-    pedidoConfirmandoId = pedidoId;
-  });
-
-  try {
-    await supabase.rpc(
-      'confirm_order_with_stock',
-      params: {
-        'p_order_id': pedidoId,
-      },
-    );
-
-    if (!mounted) return;
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Pedido confirmado e estoque atualizado!'),
-        backgroundColor: Colors.green,
-      ),
-    );
-
-    await carregarPedidos();
-  } catch (e) {
-    if (!mounted) return;
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('Não foi possível confirmar: $e'),
-        backgroundColor: Colors.red,
-        duration: const Duration(seconds: 6),
-      ),
-    );
-  } finally {
-    if (mounted) {
-      setState(() {
-        pedidoConfirmandoId = null;
-      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Não foi possível confirmar: $e'),
+          backgroundColor: Colors.red,
+          duration: const Duration(seconds: 6),
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          pedidoConfirmandoId = null;
+        });
+      }
     }
   }
-}
+
+  Future<void> cancelarPedido(String pedidoId) async {
+    final confirmar = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Cancelar pedido'),
+        content: const Text(
+          'Deseja realmente cancelar este pedido? '
+          'Se o estoque já foi descontado, os produtos '
+          'serão devolvidos automaticamente.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('VOLTAR'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.red,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('CONFIRMAR CANCELAMENTO'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmar != true || !mounted) return;
+
+    setState(() {
+      pedidoConfirmandoId = pedidoId;
+    });
+
+    try {
+      final resposta = await supabase.rpc(
+        'cancel_order_with_stock',
+        params: {
+          'p_order_id': pedidoId,
+        },
+      );
+
+      if (!mounted) return;
+
+      final estoqueDevolvido =
+          resposta is Map && resposta['stock_restored'] == true;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            estoqueDevolvido
+                ? 'Pedido cancelado! Estoque devolvido.'
+                : 'Pedido cancelado! Estoque não precisou ser alterado.',
+          ),
+          backgroundColor: Colors.green,
+        ),
+      );
+
+      await carregarPedidos();
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Não foi possível cancelar o pedido: $e'),
+          backgroundColor: Colors.red,
+          duration: const Duration(seconds: 6),
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          pedidoConfirmandoId = null;
+        });
+      }
+    }
+  }
 
   Future<void> atualizarStatusPedido(
     String pedidoId,
@@ -2371,8 +3192,7 @@ Future<void> confirmarPedido(String pedidoId) async {
     try {
       await supabase
           .from('orders')
-          .update({'status': novoStatus})
-          .eq('id', pedidoId);
+          .update({'status': novoStatus}).eq('id', pedidoId);
 
       if (!mounted) return;
 
@@ -2402,8 +3222,8 @@ Future<void> confirmarPedido(String pedidoId) async {
       }
     }
   }
-  
-      String nomeStatus(String? status) {
+
+  String nomeStatus(String? status) {
     const nomes = {
       'aguardando_confirmacao': 'Aguardando confirmação',
       'confirmado': 'Confirmado',
@@ -2416,25 +3236,207 @@ Future<void> confirmarPedido(String pedidoId) async {
 
     return nomes[status] ?? status ?? 'Não informado';
   }
-String nomePagamento(String? pagamento) {
-  const nomes = {
-    'pix': 'Pix',
-    'dinheiro': 'Dinheiro',
-    'debito': 'Cartão de débito',
-    'credito': 'Cartão de crédito',
-  };
 
-  return nomes[pagamento] ?? pagamento ?? 'Não informado';
-}
+  String nomePagamento(String? pagamento) {
+    const nomes = {
+      'pix': 'Pix',
+      'dinheiro': 'Dinheiro',
+      'debito': 'Cartão de débito',
+      'credito': 'Cartão de crédito',
+    };
 
-String nomeRecebimento(String? recebimento) {
-  const nomes = {
-    'entrega': 'Entrega',
-    'retirada': 'Retirada',
-  };
+    return nomes[pagamento] ?? pagamento ?? 'Não informado';
+  }
 
-  return nomes[recebimento] ?? recebimento ?? 'Não informado';
-}
+  String nomeRecebimento(String? recebimento) {
+    const nomes = {
+      'entrega': 'Entrega',
+      'retirada': 'Retirada',
+    };
+
+    return nomes[recebimento] ?? recebimento ?? 'Não informado';
+  }
+
+  Widget construirFiltros() {
+    Widget criarFiltro(String titulo, String valor) {
+      return ChoiceChip(
+        label: Text('$titulo (${contarPedidos(valor)})'),
+        selected: filtroStatus == valor,
+        onSelected: (selecionado) {
+          setState(() {
+            filtroStatus = valor;
+          });
+        },
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          TextField(
+            decoration: InputDecoration(
+              hintText: 'Buscar por número ou nome do cliente',
+              prefixIcon: const Icon(Icons.search),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+            ),
+            onChanged: (valor) {
+              setState(() {
+                buscaPedido = valor;
+              });
+            },
+          ),
+          const SizedBox(height: 12),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                criarFiltro('Todos', 'todos'),
+                const SizedBox(width: 8),
+                criarFiltro('Aguardando', 'aguardando_confirmacao'),
+                const SizedBox(width: 8),
+                criarFiltro('Confirmados', 'confirmado'),
+                const SizedBox(width: 8),
+                criarFiltro('Em preparação', 'em_preparacao'),
+                const SizedBox(width: 8),
+                criarFiltro('Prontos / em entrega', 'prontos'),
+                const SizedBox(width: 8),
+                criarFiltro('Concluídos', 'concluido'),
+                const SizedBox(width: 8),
+                criarFiltro('Cancelados', 'cancelado'),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget construirResumoPedidos() {
+    Widget indicador(
+      String titulo,
+      String filtro,
+      IconData icone,
+      Color cor,
+    ) {
+      return SizedBox(
+        width: 175,
+        child: Card(
+          elevation: 2,
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Row(
+              children: [
+                Icon(icone, color: cor, size: 30),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        titulo,
+                        style: const TextStyle(fontSize: 12),
+                      ),
+                      const SizedBox(height: 5),
+                      Text(
+                        '${contarPedidos(filtro)}',
+                        style: const TextStyle(
+                          fontSize: 22,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          children: [
+            indicador(
+              'Aguardando',
+              'aguardando_confirmacao',
+              Icons.pending_actions,
+              Colors.orange,
+            ),
+            indicador(
+              'Em preparação',
+              'em_preparacao',
+              Icons.inventory,
+              Colors.blue,
+            ),
+            indicador(
+              'Prontos / entrega',
+              'prontos',
+              Icons.local_shipping,
+              Colors.green,
+            ),
+            indicador(
+              'Concluídos',
+              'concluido',
+              Icons.check_circle,
+              Colors.teal,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget construirAbasPedidos() {
+    final totalAtivos = pedidos.where((pedido) {
+      final status = pedido['status']?.toString() ?? '';
+      return status != 'concluido' && status != 'cancelado';
+    }).length;
+
+    final totalHistorico = pedidos.where((pedido) {
+      final status = pedido['status']?.toString() ?? '';
+      return status == 'concluido' || status == 'cancelado';
+    }).length;
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+      child: Wrap(
+        spacing: 10,
+        children: [
+          ChoiceChip(
+            label: Text('Ativos ($totalAtivos)'),
+            selected: abaPedidos == 'ativos',
+            onSelected: (selecionado) {
+              setState(() {
+                abaPedidos = 'ativos';
+                filtroStatus = 'todos';
+                buscaPedido = '';
+              });
+            },
+          ),
+          ChoiceChip(
+            label: Text('Histórico ($totalHistorico)'),
+            selected: abaPedidos == 'historico',
+            onSelected: (selecionado) {
+              setState(() {
+                abaPedidos = 'historico';
+                filtroStatus = 'todos';
+                buscaPedido = '';
+              });
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -2443,6 +3445,18 @@ String nomeRecebimento(String? recebimento) {
         backgroundColor: const Color(0xFF333333),
         foregroundColor: Colors.white,
         actions: [
+          IconButton(
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => const ReportsPage(),
+                ),
+              );
+            },
+            icon: const Icon(Icons.bar_chart),
+            tooltip: 'Relatórios',
+          ),
           IconButton(
             onPressed: carregarPedidos,
             icon: const Icon(Icons.refresh),
@@ -2470,124 +3484,265 @@ String nomeRecebimento(String? recebimento) {
                       onRefresh: carregarPedidos,
                       child: ListView.builder(
                         padding: const EdgeInsets.all(16),
-                        itemCount: pedidos.length,
+                        itemCount: pedidosFiltrados.isEmpty
+                            ? 2
+                            : pedidosFiltrados.length + 1,
                         itemBuilder: (context, index) {
-                          final pedido = pedidos[index];
+                          if (index == 0) {
+                            return Column(
+                              children: [
+                                construirAbasPedidos(),
+                                construirResumoPedidos(),
+                                construirFiltros(),
+                              ],
+                            );
+                          }
 
-                          return Card(
-                            margin: const EdgeInsets.only(bottom: 14),
-                            child: Padding(
-                              padding: const EdgeInsets.all(16),
+                          if (pedidosFiltrados.isEmpty) {
+                            return Padding(
+                              padding: EdgeInsets.all(30),
                               child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisAlignment: MainAxisAlignment.center,
                                 children: [
+                                  Icon(
+                                    Icons.search_off,
+                                    size: 55,
+                                    color: Colors.grey,
+                                  ),
+                                  SizedBox(height: 12),
                                   Text(
-                                    'Pedido #${pedido['order_number'] ?? ''}',
-                                    style: const TextStyle(
+                                    'Nenhum pedido encontrado',
+                                    style: TextStyle(
                                       fontSize: 18,
                                       fontWeight: FontWeight.bold,
                                     ),
                                   ),
-                                  const SizedBox(height: 10),
+                                  SizedBox(height: 8),
                                   Text(
-                                    'Total: ${formatarValor(pedido['total'])}',
+                                    'Tente pesquisar por outro nome ou número de pedido.',
+                                    textAlign: TextAlign.center,
                                   ),
-                                  const SizedBox(height: 10),
-
-Text(
-  'Cliente: ${pedido['customer']?['full_name'] ?? 'Não informado'}',
-  style: const TextStyle(fontWeight: FontWeight.bold),
-),
-
-Text(
-  'Telefone: ${pedido['customer']?['phone'] ?? 'Não informado'}',
-),
-Text(
-  'Pagamento: ${nomePagamento(pedido['payment_method']?.toString())}',
-),
-
-Text(
-  'Recebimento: ${nomeRecebimento(pedido['fulfillment']?.toString())}',
-),
-if (pedido['fulfillment'] == 'entrega') ...[
-  const SizedBox(height: 10),
-
-  const Text(
-    'ENDEREÇO DE ENTREGA:',
-    style: TextStyle(fontWeight: FontWeight.bold),
-  ),
-
-  Text(
-    'Destinatário: ${pedido['address']?['recipient_name'] ?? 'Não informado'}',
-  ),
-
-  Text(
-    'Rua: ${pedido['address']?['street'] ?? ''}, '
-    '${pedido['address']?['number'] ?? ''}',
-  ),
-
-  Text(
-    'Bairro: ${pedido['address']?['neighborhood'] ?? ''}',
-  ),
-
-  Text(
-    'Cidade: ${pedido['address']?['city'] ?? ''} - '
-    '${pedido['address']?['state'] ?? ''}',
-  ),
-
-  Text(
-    'CEP: ${pedido['address']?['postal_code'] ?? ''}',
-  ),
-
-  if ((pedido['address']?['complement'] ?? '').toString().isNotEmpty)
-    Text('Complemento: ${pedido['address']?['complement']}'),
-
-  if ((pedido['address']?['reference'] ?? '').toString().isNotEmpty)
-    Text('Referência: ${pedido['address']?['reference']}'),
-],
-
-const SizedBox(height: 10),
-
-const SizedBox(height: 10),
-
-const Text(
-  'ITENS DO PEDIDO:',
-  style: TextStyle(fontWeight: FontWeight.bold),
-),
-
-...((pedido['items'] as List<dynamic>?) ?? []).map((item) {
-  final quantidade = item['quantity'] ?? 0;
-  final descricao = item['item_description'] ?? 'Item';
-  final totalItem = item['line_total'] ?? 0;
-
-  return Padding(
-    padding: const EdgeInsets.only(top: 6),
-    child: Text(
-      '$quantidade x $descricao — ${formatarValor(totalItem)}',
-    ),
-  );
-}),
-                                  const SizedBox(height: 6),
-                                  Text(
-                                    'Status: ${nomeStatus(pedido['status']?.toString())}',
-                                  ),
-                                  const SizedBox(height: 12),
-                                  if (pedido['status'] ==
-                                      'aguardando_confirmacao')
-                                    SizedBox(
-  width: double.infinity,
-  child: ElevatedButton.icon(
-    onPressed: pedidoConfirmandoId != null
-        ? null
-        : () => confirmarPedido(pedido['id'].toString()),
-    icon: const Icon(Icons.check_circle),
-    label: const Text('CONFIRMAR PEDIDO'),
-  ),
-),
-// COLE OS NOVOS BOTÕES AQUI
                                 ],
-                                
                               ),
+                            );
+                          }
+
+                          final pedido = pedidosFiltrados[index - 1];
+
+                          return Card(
+                            margin: const EdgeInsets.only(bottom: 14),
+                            child: ExpansionTile(
+                              title: Text(
+                                'Pedido #${pedido['order_number'] ?? ''}',
+                                style: const TextStyle(
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                              subtitle: Text(
+                                'Total: ${formatarValor(pedido['total'])}',
+                              ),
+                              children: [
+                                Padding(
+                                  padding: const EdgeInsets.all(16),
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        'Cliente: ${pedido['customer']?['full_name'] ?? 'Não informado'}',
+                                        style: const TextStyle(
+                                            fontWeight: FontWeight.bold),
+                                      ),
+
+                                      Text(
+                                        'Telefone: ${pedido['customer']?['phone'] ?? 'Não informado'}',
+                                      ),
+                                      Text(
+                                        'Pagamento: ${nomePagamento(pedido['payment_method']?.toString())}',
+                                      ),
+
+                                      Text(
+                                        'Recebimento: ${nomeRecebimento(pedido['fulfillment']?.toString())}',
+                                      ),
+                                      if (pedido['fulfillment'] ==
+                                          'entrega') ...[
+                                        const SizedBox(height: 10),
+                                        const Text(
+                                          'ENDEREÇO DE ENTREGA:',
+                                          style: TextStyle(
+                                              fontWeight: FontWeight.bold),
+                                        ),
+                                        Text(
+                                          'Destinatário: ${pedido['address']?['recipient_name'] ?? 'Não informado'}',
+                                        ),
+                                        Text(
+                                          'Rua: ${pedido['address']?['street'] ?? ''}, '
+                                          '${pedido['address']?['number'] ?? ''}',
+                                        ),
+                                        Text(
+                                          'Bairro: ${pedido['address']?['neighborhood'] ?? ''}',
+                                        ),
+                                        Text(
+                                          'Cidade: ${pedido['address']?['city'] ?? ''} - '
+                                          '${pedido['address']?['state'] ?? ''}',
+                                        ),
+                                        Text(
+                                          'CEP: ${pedido['address']?['postal_code'] ?? ''}',
+                                        ),
+                                        if ((pedido['address']?['complement'] ??
+                                                '')
+                                            .toString()
+                                            .isNotEmpty)
+                                          Text(
+                                              'Complemento: ${pedido['address']?['complement']}'),
+                                        if ((pedido['address']?['reference'] ??
+                                                '')
+                                            .toString()
+                                            .isNotEmpty)
+                                          Text(
+                                              'Referência: ${pedido['address']?['reference']}'),
+                                      ],
+
+                                      const SizedBox(height: 10),
+
+                                      const SizedBox(height: 10),
+
+                                      const Text(
+                                        'ITENS DO PEDIDO:',
+                                        style: TextStyle(
+                                            fontWeight: FontWeight.bold),
+                                      ),
+
+                                      ...((pedido['items'] as List<dynamic>?) ??
+                                              [])
+                                          .map((item) {
+                                        final quantidade =
+                                            item['quantity'] ?? 0;
+                                        final descricao =
+                                            item['item_description'] ?? 'Item';
+                                        final totalItem =
+                                            item['line_total'] ?? 0;
+
+                                        return Padding(
+                                          padding:
+                                              const EdgeInsets.only(top: 6),
+                                          child: Text(
+                                            '$quantidade x $descricao — ${formatarValor(totalItem)}',
+                                          ),
+                                        );
+                                      }),
+                                      const SizedBox(height: 6),
+                                      Text(
+                                        'Status: ${nomeStatus(pedido['status']?.toString())}',
+                                      ),
+                                      const SizedBox(height: 12),
+                                      if (pedido['status'] ==
+                                          'aguardando_confirmacao')
+                                        SizedBox(
+                                          width: double.infinity,
+                                          child: ElevatedButton.icon(
+                                            onPressed: pedidoConfirmandoId !=
+                                                    null
+                                                ? null
+                                                : () => confirmarPedido(
+                                                    pedido['id'].toString()),
+                                            icon:
+                                                const Icon(Icons.check_circle),
+                                            label:
+                                                const Text('CONFIRMAR PEDIDO'),
+                                          ),
+                                        ),
+
+// AVANCAR STATUS DO PEDIDO
+
+                                      if (pedido['status'] == 'confirmado')
+                                        SizedBox(
+                                          width: double.infinity,
+                                          child: ElevatedButton.icon(
+                                            onPressed: pedidoConfirmandoId !=
+                                                    null
+                                                ? null
+                                                : () => atualizarStatusPedido(
+                                                      pedido['id'].toString(),
+                                                      'em_preparacao',
+                                                    ),
+                                            icon: const Icon(Icons.inventory),
+                                            label: const Text(
+                                                'INICIAR PREPARAÇÃO'),
+                                          ),
+                                        ),
+
+                                      if (pedido['status'] == 'em_preparacao')
+                                        SizedBox(
+                                          width: double.infinity,
+                                          child: ElevatedButton.icon(
+                                            onPressed: pedidoConfirmandoId !=
+                                                    null
+                                                ? null
+                                                : () => atualizarStatusPedido(
+                                                      pedido['id'].toString(),
+                                                      pedido['fulfillment'] ==
+                                                              'retirada'
+                                                          ? 'pronto_para_retirada'
+                                                          : 'saiu_para_entrega',
+                                                    ),
+                                            icon: const Icon(
+                                                Icons.local_shipping),
+                                            label: Text(
+                                              pedido['fulfillment'] ==
+                                                      'retirada'
+                                                  ? 'PRONTO PARA RETIRADA'
+                                                  : 'SAIU PARA ENTREGA',
+                                            ),
+                                          ),
+                                        ),
+
+                                      if (pedido['status'] ==
+                                              'pronto_para_retirada' ||
+                                          pedido['status'] ==
+                                              'saiu_para_entrega')
+                                        SizedBox(
+                                          width: double.infinity,
+                                          child: ElevatedButton.icon(
+                                            onPressed: pedidoConfirmandoId !=
+                                                    null
+                                                ? null
+                                                : () => atualizarStatusPedido(
+                                                      pedido['id'].toString(),
+                                                      'concluido',
+                                                    ),
+                                            icon:
+                                                const Icon(Icons.check_circle),
+                                            label:
+                                                const Text('CONCLUIR PEDIDO'),
+                                          ),
+                                        ),
+                                      if (pedido['status'] != 'cancelado' &&
+                                          pedido['status'] != 'concluido')
+                                        SizedBox(
+                                          width: double.infinity,
+                                          child: OutlinedButton.icon(
+                                            onPressed: pedidoConfirmandoId !=
+                                                    null
+                                                ? null
+                                                : () => cancelarPedido(
+                                                      pedido['id'].toString(),
+                                                    ),
+                                            icon: const Icon(Icons.cancel),
+                                            label:
+                                                const Text('CANCELAR PEDIDO'),
+                                            style: OutlinedButton.styleFrom(
+                                              foregroundColor: Colors.red,
+                                              side: const BorderSide(
+                                                  color: Colors.red),
+                                            ),
+                                          ),
+                                        ),
+                                    ],
+                                  ),
+                                ),
+                              ],
                             ),
                           );
                         },
@@ -2597,3 +3752,1097 @@ const Text(
   }
 }
 
+// =====================================================
+// TELA DE CONFIGURACOES - MAVICA ALIMENTOS
+// =====================================================
+
+// =====================================================
+// TELA DE RELATORIOS - MAVICA ALIMENTOS
+// =====================================================
+
+class ReportsPage extends StatefulWidget {
+  const ReportsPage({super.key});
+
+  @override
+  State<ReportsPage> createState() => _ReportsPageState();
+}
+
+class _ReportsPageState extends State<ReportsPage> {
+  bool carregando = true;
+  String? erro;
+  List<Map<String, dynamic>> pedidos = [];
+  String periodoSelecionado = 'mes';
+  DateTime? dataInicialSelecionada;
+  DateTime? dataFinalSelecionada;
+  List<Map<String, dynamic>> get pedidosDoPeriodo {
+    final agora = DateTime.now();
+    final hoje = DateTime(agora.year, agora.month, agora.day);
+
+    DateTime inicio;
+    DateTime fim;
+
+    switch (periodoSelecionado) {
+      case 'hoje':
+        inicio = hoje;
+        fim = hoje;
+        break;
+
+      case '7dias':
+        inicio = hoje.subtract(const Duration(days: 6));
+        fim = hoje;
+        break;
+
+      case 'personalizado':
+        if (dataInicialSelecionada == null || dataFinalSelecionada == null) {
+          return [];
+        }
+
+        inicio = DateTime(
+          dataInicialSelecionada!.year,
+          dataInicialSelecionada!.month,
+          dataInicialSelecionada!.day,
+        );
+
+        fim = DateTime(
+          dataFinalSelecionada!.year,
+          dataFinalSelecionada!.month,
+          dataFinalSelecionada!.day,
+        );
+        break;
+
+      default:
+        inicio = DateTime(agora.year, agora.month, 1);
+        fim = hoje;
+    }
+
+    return pedidos.where((pedido) {
+      final dataTexto = pedido['created_at']?.toString();
+
+      if (dataTexto == null) return false;
+
+      final dataPedido = DateTime.tryParse(dataTexto)?.toLocal();
+
+      if (dataPedido == null) return false;
+
+      final diaPedido = DateTime(
+        dataPedido.year,
+        dataPedido.month,
+        dataPedido.day,
+      );
+
+      return !diaPedido.isBefore(inicio) && !diaPedido.isAfter(fim);
+    }).toList();
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    carregarRelatorios();
+  }
+
+  Future<void> carregarRelatorios() async {
+    setState(() {
+      carregando = true;
+      erro = null;
+    });
+
+    try {
+      final resposta = await supabase
+          .from('orders')
+          .select(
+            'id, order_number, status, total, payment_status, '
+            'created_at, '
+            'items:order_items(quantity, line_total, item_description)',
+          )
+          .order('created_at', ascending: false);
+
+      if (!mounted) return;
+
+      setState(() {
+        pedidos = List<Map<String, dynamic>>.from(resposta);
+        carregando = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+
+      setState(() {
+        erro = 'Não foi possível carregar os relatórios: $e';
+        carregando = false;
+      });
+    }
+  }
+
+  double valorNumerico(dynamic valor) {
+    if (valor == null) return 0;
+    return double.tryParse(valor.toString()) ?? 0;
+  }
+
+  String formatarValor(double valor) {
+    final partes = valor.toStringAsFixed(2).split('.');
+    final inteiro = partes[0];
+    final buffer = StringBuffer();
+
+    for (int i = 0; i < inteiro.length; i++) {
+      if (i > 0 && (inteiro.length - i) % 3 == 0) {
+        buffer.write('.');
+      }
+      buffer.write(inteiro[i]);
+    }
+
+    return 'R\$ ${buffer.toString()},${partes[1]}';
+  }
+
+  List<Map<String, dynamic>> get pedidosPagos {
+    return pedidosDoPeriodo.where((pedido) {
+      return pedido['payment_status'] == 'pago' &&
+          pedido['status'] != 'cancelado';
+    }).toList();
+  }
+
+  double get faturamentoRecebido {
+    return pedidosPagos.fold<double>(
+      0,
+      (total, pedido) => total + valorNumerico(pedido['total']),
+    );
+  }
+
+  double get pagamentosPendentes {
+    return pedidosDoPeriodo.where((pedido) {
+      return pedido['payment_status'] == 'pendente' &&
+          pedido['status'] != 'cancelado';
+    }).fold<double>(
+      0,
+      (total, pedido) => total + valorNumerico(pedido['total']),
+    );
+  }
+
+  int get quantidadeConcluidos {
+    return pedidosDoPeriodo.where((pedido) {
+      return pedido['status'] == 'concluido';
+    }).length;
+  }
+
+  int get quantidadeCancelados {
+    return pedidos.where((pedido) {
+      return pedido['status'] == 'cancelado';
+    }).length;
+  }
+
+  double get ticketMedio {
+    if (pedidosPagos.isEmpty) return 0;
+    return faturamentoRecebido / pedidosPagos.length;
+  }
+
+  Widget construirIndicador(
+    String titulo,
+    String valor,
+    IconData icone,
+    Color cor,
+  ) {
+    return Card(
+      elevation: 2,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(icone, color: cor, size: 30),
+            const SizedBox(height: 12),
+            Text(
+              titulo,
+              style: const TextStyle(
+                color: Colors.grey,
+                fontSize: 13,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              valor,
+              style: const TextStyle(
+                fontSize: 20,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget construirFiltrosPeriodo() {
+    String mostrarData(DateTime? data, String padrao) {
+      if (data == null) return padrao;
+
+      return '${data.day.toString().padLeft(2, '0')}/'
+          '${data.month.toString().padLeft(2, '0')}/'
+          '${data.year}';
+    }
+
+    Future<void> selecionarData(bool inicial) async {
+      final hoje = DateTime.now();
+
+      final data = await showDatePicker(
+        context: context,
+        initialDate: inicial
+            ? (dataInicialSelecionada ?? hoje)
+            : (dataFinalSelecionada ?? hoje),
+        firstDate: DateTime(2020),
+        lastDate: hoje,
+      );
+
+      if (data == null) return;
+
+      setState(() {
+        periodoSelecionado = 'personalizado';
+
+        if (inicial) {
+          dataInicialSelecionada = data;
+
+          if (dataFinalSelecionada != null &&
+              dataFinalSelecionada!.isBefore(data)) {
+            dataFinalSelecionada = null;
+          }
+        } else {
+          dataFinalSelecionada = data;
+
+          if (dataInicialSelecionada != null &&
+              dataInicialSelecionada!.isAfter(data)) {
+            dataInicialSelecionada = null;
+          }
+        }
+      });
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'Filtrar por período',
+          style: TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        const SizedBox(height: 10),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            ChoiceChip(
+              label: const Text('Hoje'),
+              selected: periodoSelecionado == 'hoje',
+              onSelected: (_) {
+                setState(() {
+                  periodoSelecionado = 'hoje';
+                });
+              },
+            ),
+            ChoiceChip(
+              label: const Text('Últimos 7 dias'),
+              selected: periodoSelecionado == '7dias',
+              onSelected: (_) {
+                setState(() {
+                  periodoSelecionado = '7dias';
+                });
+              },
+            ),
+            ChoiceChip(
+              label: const Text('Mês atual'),
+              selected: periodoSelecionado == 'mes',
+              onSelected: (_) {
+                setState(() {
+                  periodoSelecionado = 'mes';
+                });
+              },
+            ),
+            ChoiceChip(
+              label: const Text('Personalizado'),
+              selected: periodoSelecionado == 'personalizado',
+              onSelected: (_) {
+                setState(() {
+                  periodoSelecionado = 'personalizado';
+                });
+              },
+            ),
+          ],
+        ),
+        if (periodoSelecionado == 'personalizado') ...[
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: () => selecionarData(true),
+                  icon: const Icon(Icons.calendar_today),
+                  label: Text(
+                    mostrarData(
+                      dataInicialSelecionada,
+                      'Data inicial',
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: () => selecionarData(false),
+                  icon: const Icon(Icons.calendar_month),
+                  label: Text(
+                    mostrarData(
+                      dataFinalSelecionada,
+                      'Data final',
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          if (dataInicialSelecionada == null || dataFinalSelecionada == null)
+            const Padding(
+              padding: EdgeInsets.only(top: 8),
+              child: Text(
+                'Selecione a data inicial e a data final.',
+                style: TextStyle(color: Colors.deepOrange),
+              ),
+            ),
+        ],
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Relatórios'),
+        backgroundColor: const Color(0xFFC62828),
+        foregroundColor: Colors.white,
+        actions: [
+          IconButton(
+            onPressed: carregarRelatorios,
+            icon: const Icon(Icons.refresh),
+            tooltip: 'Atualizar relatórios',
+          ),
+        ],
+      ),
+      body: carregando
+          ? const Center(child: CircularProgressIndicator())
+          : erro != null
+              ? Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(20),
+                    child: Text(
+                      erro!,
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+                )
+              : RefreshIndicator(
+                  onRefresh: carregarRelatorios,
+                  child: ListView(
+                    padding: const EdgeInsets.all(16),
+                    children: [
+                      const Text(
+                        'Visão geral das vendas',
+                        style: TextStyle(
+                          fontSize: 21,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      construirFiltrosPeriodo(),
+                      const SizedBox(height: 16),
+                      GridView.count(
+                        crossAxisCount: 2,
+                        shrinkWrap: true,
+                        physics: const NeverScrollableScrollPhysics(),
+                        childAspectRatio: 1.35,
+                        children: [
+                          construirIndicador(
+                            'Faturamento recebido',
+                            formatarValor(faturamentoRecebido),
+                            Icons.account_balance_wallet,
+                            Colors.green,
+                          ),
+                          construirIndicador(
+                            'Pedidos cadastrados',
+                            pedidosDoPeriodo.length.toString(),
+                            Icons.shopping_bag,
+                            Colors.blue,
+                          ),
+                          construirIndicador(
+                            'Ticket médio',
+                            formatarValor(ticketMedio),
+                            Icons.trending_up,
+                            Colors.orange,
+                          ),
+                          construirIndicador(
+                            'Pagamentos pendentes',
+                            formatarValor(pagamentosPendentes),
+                            Icons.schedule,
+                            Colors.deepOrange,
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 20),
+                      const Text(
+                        'Situação dos pedidos',
+                        style: TextStyle(
+                          fontSize: 19,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      Card(
+                        child: Column(
+                          children: [
+                            ListTile(
+                              leading: const Icon(
+                                Icons.check_circle,
+                                color: Colors.green,
+                              ),
+                              title: const Text('Pedidos concluídos'),
+                              trailing: Text(
+                                quantidadeConcluidos.toString(),
+                              ),
+                            ),
+                            const Divider(height: 1),
+                            ListTile(
+                              leading: const Icon(
+                                Icons.cancel,
+                                color: Colors.red,
+                              ),
+                              title: const Text('Pedidos cancelados'),
+                              trailing: Text(
+                                quantidadeCancelados.toString(),
+                              ),
+                            ),
+                            const Divider(height: 1),
+                            ListTile(
+                              leading: const Icon(
+                                Icons.payments,
+                                color: Colors.green,
+                              ),
+                              title: const Text('Pedidos pagos'),
+                              trailing: Text(
+                                pedidosPagos.length.toString(),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 20),
+                      const Text(
+                        'Últimos pedidos',
+                        style: TextStyle(
+                          fontSize: 19,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      if (pedidosDoPeriodo.isEmpty)
+                        const Card(
+                          child: Padding(
+                            padding: EdgeInsets.all(20),
+                            child: Text(
+                              'Nenhum pedido encontrado.',
+                              textAlign: TextAlign.center,
+                            ),
+                          ),
+                        )
+                      else
+                        ...pedidosDoPeriodo.take(10).map((pedido) {
+                          return Card(
+                            child: ListTile(
+                              title: Text(
+                                'Pedido #${pedido['order_number']}',
+                              ),
+                              subtitle: Text(
+                                'Status: ${pedido['status']}',
+                              ),
+                              trailing: Text(
+                                formatarValor(
+                                  valorNumerico(pedido['total']),
+                                ),
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ),
+                          );
+                        }),
+                    ],
+                  ),
+                ),
+    );
+  }
+}
+
+class SettingsPage extends StatelessWidget {
+  const SettingsPage({super.key});
+
+  Future<void> abrirPagina(
+    BuildContext context,
+    Widget pagina,
+  ) async {
+    if (supabase.auth.currentUser == null) {
+      await Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => const LoginPage()),
+      );
+    }
+
+    if (!context.mounted) return;
+
+    if (supabase.auth.currentUser != null) {
+      await Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => pagina),
+      );
+    }
+  }
+
+  Future<void> sairDaConta(BuildContext context) async {
+    if (supabase.auth.currentUser == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Você já está desconectado.')),
+      );
+      return;
+    }
+
+    try {
+      await supabase.auth.signOut();
+
+      if (!context.mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Você saiu da sua conta.')),
+      );
+    } catch (e) {
+      if (!context.mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Não foi possível sair da conta: $e')),
+      );
+    }
+  }
+
+  Widget itemConfiguracao({
+    required BuildContext context,
+    required IconData icone,
+    required String titulo,
+    required String descricao,
+    required VoidCallback aoTocar,
+  }) {
+    return Card(
+      color: Colors.white,
+      margin: const EdgeInsets.only(bottom: 12),
+      child: ListTile(
+        contentPadding: const EdgeInsets.all(14),
+        leading: CircleAvatar(
+          backgroundColor: const Color(0xFFFFF3CD),
+          child: Icon(icone, color: const Color(0xFFC62828)),
+        ),
+        title: Text(
+          titulo,
+          style: const TextStyle(fontWeight: FontWeight.bold),
+        ),
+        subtitle: Text(descricao),
+        trailing: const Icon(Icons.arrow_forward_ios, size: 16),
+        onTap: aoTocar,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Configurações'),
+        backgroundColor: const Color(0xFFC62828),
+        foregroundColor: Colors.white,
+      ),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(18),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Minha área',
+              style: TextStyle(
+                fontSize: 22,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            const SizedBox(height: 6),
+            const Text(
+              'Gerencie sua conta e suas compras na MAVICA.',
+              style: TextStyle(color: Colors.black54),
+            ),
+            const SizedBox(height: 20),
+            itemConfiguracao(
+              context: context,
+              icone: Icons.person_outline,
+              titulo: 'Minha conta',
+              descricao: 'Consulte e edite seus dados pessoais.',
+              aoTocar: () => abrirPagina(
+                context,
+                const AccountPage(),
+              ),
+            ),
+            itemConfiguracao(
+              context: context,
+              icone: Icons.location_on_outlined,
+              titulo: 'Meu endereço',
+              descricao: 'Consulte ou atualize seu endereço de entrega.',
+              aoTocar: () => abrirPagina(
+                context,
+                const AddressPage(),
+              ),
+            ),
+            itemConfiguracao(
+              context: context,
+              icone: Icons.shopping_bag_outlined,
+              titulo: 'Meus pedidos',
+              descricao: 'Acompanhe seus pedidos e compras.',
+              aoTocar: () => abrirPagina(
+                context,
+                const OrdersPage(),
+              ),
+            ),
+            itemConfiguracao(
+              context: context,
+              icone: Icons.card_giftcard_outlined,
+              titulo: 'Benefícios MAVICA',
+              descricao: 'Vantagens especiais para nossos clientes.',
+              aoTocar: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => const BenefitsPage(),
+                  ),
+                );
+              },
+            ),
+            itemConfiguracao(
+              context: context,
+              icone: Icons.logout,
+              titulo: 'Sair da conta',
+              descricao: 'Encerre seu acesso à sua conta.',
+              aoTocar: () => sairDaConta(context),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// =====================================================
+// BENEFICIOS MAVICA
+// =====================================================
+
+class BenefitsPage extends StatelessWidget {
+  const BenefitsPage({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final beneficios = [
+      'Cupons de desconto',
+      'Descontos em compras',
+      'Promoções exclusivas',
+      'Programa de fidelidade e pontos',
+      'Vantagens para clientes frequentes',
+      'Ofertas especiais em datas comemorativas',
+    ];
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Benefícios MAVICA'),
+        backgroundColor: const Color(0xFFC62828),
+        foregroundColor: Colors.white,
+      ),
+      body: Padding(
+        padding: const EdgeInsets.all(22),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Icon(
+              Icons.card_giftcard,
+              size: 65,
+              color: Color(0xFFC62828),
+            ),
+            const SizedBox(height: 16),
+            const Text(
+              'Em breve: vantagens especiais para nossos clientes!',
+              style: TextStyle(
+                fontSize: 21,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            const SizedBox(height: 12),
+            const Text(
+              'Estamos preparando benefícios para tornar suas compras ainda melhores.',
+              style: TextStyle(fontSize: 15),
+            ),
+            const SizedBox(height: 22),
+            const Text(
+              'O que estamos preparando:',
+              style: TextStyle(fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 12),
+            ...beneficios.map(
+              (beneficio) => Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.star_outline,
+                      color: Color(0xFFC62828),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(child: Text(beneficio)),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// =====================================================
+// MEU ENDERECO - MAVICA ALIMENTOS
+// =====================================================
+
+class AddressPage extends StatefulWidget {
+  const AddressPage({super.key});
+
+  @override
+  State<AddressPage> createState() => _AddressPageState();
+}
+
+class _AddressPageState extends State<AddressPage> {
+  final nomeController = TextEditingController();
+  final telefoneController = TextEditingController();
+  final cepController = TextEditingController();
+  final ruaController = TextEditingController();
+  final numeroController = TextEditingController();
+  final complementoController = TextEditingController();
+  final bairroController = TextEditingController();
+  final referenciaController = TextEditingController();
+
+  bool carregando = true;
+  bool salvando = false;
+  Map<String, dynamic>? endereco;
+
+  @override
+  void initState() {
+    super.initState();
+    carregarEndereco();
+  }
+
+  @override
+  void dispose() {
+    nomeController.dispose();
+    telefoneController.dispose();
+    cepController.dispose();
+    ruaController.dispose();
+    numeroController.dispose();
+    complementoController.dispose();
+    bairroController.dispose();
+    referenciaController.dispose();
+    super.dispose();
+  }
+
+  Future<void> carregarEndereco() async {
+    try {
+      final usuario = supabase.auth.currentUser;
+
+      if (usuario == null) {
+        throw Exception('Entre na sua conta para continuar.');
+      }
+
+      final dados = await supabase
+          .from('customer_addresses')
+          .select()
+          .eq('customer_id', usuario.id)
+          .maybeSingle();
+
+      if (!mounted) return;
+
+      if (dados != null) {
+        endereco = dados;
+        nomeController.text = dados['recipient_name'] ?? '';
+        telefoneController.text = dados['phone'] ?? '';
+        cepController.text = dados['postal_code'] ?? '';
+        ruaController.text = dados['street'] ?? '';
+        numeroController.text = dados['number'] ?? '';
+        complementoController.text = dados['complement'] ?? '';
+        bairroController.text = dados['neighborhood'] ?? '';
+        referenciaController.text = dados['reference'] ?? '';
+      }
+
+      setState(() => carregando = false);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => carregando = false);
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Erro ao carregar endereço: $e')),
+      );
+    }
+  }
+
+  Future<void> salvarEndereco() async {
+    if (nomeController.text.trim().isEmpty ||
+        ruaController.text.trim().isEmpty ||
+        numeroController.text.trim().isEmpty ||
+        bairroController.text.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Preencha nome, rua, número e bairro.'),
+        ),
+      );
+      return;
+    }
+
+    setState(() => salvando = true);
+
+    try {
+      final usuario = supabase.auth.currentUser;
+
+      if (usuario == null) {
+        throw Exception('Você precisa entrar na sua conta.');
+      }
+
+      final dadosEndereco = {
+        'customer_id': usuario.id,
+        'recipient_name': nomeController.text.trim(),
+        'phone': telefoneController.text.trim(),
+        'postal_code': cepController.text.trim(),
+        'street': ruaController.text.trim(),
+        'number': numeroController.text.trim(),
+        'complement': complementoController.text.trim(),
+        'neighborhood': bairroController.text.trim(),
+        'city': 'Londrina',
+        'state': 'PR',
+        'reference': referenciaController.text.trim(),
+      };
+
+      if (endereco != null) {
+        await supabase
+            .from('customer_addresses')
+            .update(dadosEndereco)
+            .eq('id', endereco!['id'])
+            .eq('customer_id', usuario.id);
+      } else {
+        await supabase.from('customer_addresses').insert(dadosEndereco);
+      }
+
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Endereço salvo com sucesso!'),
+        ),
+      );
+
+      Navigator.pop(context);
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Erro ao salvar endereço: $e')),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => salvando = false);
+      }
+    }
+  }
+
+  Widget campo(String titulo, TextEditingController controller) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: TextField(
+        controller: controller,
+        decoration: InputDecoration(
+          labelText: titulo,
+          border: const OutlineInputBorder(),
+          filled: true,
+          fillColor: Colors.white,
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Meu endereço'),
+        backgroundColor: const Color(0xFFC62828),
+        foregroundColor: Colors.white,
+      ),
+      body: carregando
+          ? const Center(child: CircularProgressIndicator())
+          : SingleChildScrollView(
+              padding: const EdgeInsets.all(18),
+              child: Column(
+                children: [
+                  const Text(
+                    'Mantenha seu endereço atualizado para receber seus pedidos.',
+                    style: TextStyle(fontSize: 16),
+                  ),
+                  const SizedBox(height: 20),
+                  campo('Nome do destinatário', nomeController),
+                  campo('Telefone', telefoneController),
+                  campo('CEP', cepController),
+                  campo('Rua', ruaController),
+                  campo('Número', numeroController),
+                  campo('Complemento', complementoController),
+                  campo('Bairro', bairroController),
+                  campo('Ponto de referência', referenciaController),
+                  const SizedBox(height: 8),
+                  SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton.icon(
+                      onPressed: salvando ? null : salvarEndereco,
+                      icon: const Icon(Icons.save),
+                      label: Text(
+                        salvando ? 'SALVANDO...' : 'SALVAR ENDEREÇO',
+                      ),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFFC62828),
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.all(16),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+    );
+  }
+}
+
+class GrupoMavicaPage extends StatelessWidget {
+  const GrupoMavicaPage({super.key});
+
+  Widget secao(String titulo, String descricao, IconData icone) {
+    return Card(
+      color: Colors.white,
+      margin: const EdgeInsets.only(bottom: 14),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(icone, color: const Color(0xFFC62828), size: 30),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    titulo,
+                    style: const TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const SizedBox(height: 7),
+                  Text(
+                    descricao,
+                    style: const TextStyle(fontSize: 15, height: 1.4),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Grupo Mavica'),
+        backgroundColor: const Color(0xFFC62828),
+        foregroundColor: Colors.white,
+      ),
+      backgroundColor: const Color(0xFFFFFBF0),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(18),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const SizedBox(height: 12),
+            const Icon(
+              Icons.groups,
+              size: 75,
+              color: Color(0xFFC62828),
+            ),
+            const SizedBox(height: 12),
+            const Text(
+              'GRUPO MAVICA',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 27,
+                fontWeight: FontWeight.bold,
+                color: Color(0xFFC62828),
+              ),
+            ),
+            const SizedBox(height: 8),
+            const Text(
+              'Economia e qualidade para sua família.',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 16),
+            ),
+            const SizedBox(height: 25),
+            secao(
+              'Quem somos',
+              'A MAVICA ALIMENTOS é um negócio dedicado à comercialização de cestas básicas e alimentos, buscando oferecer qualidade, economia e atendimento próximo aos clientes.',
+              Icons.storefront_outlined,
+            ),
+            secao(
+              'Nossa missão',
+              'Oferecer cestas básicas e alimentos com qualidade, preços justos, transparência e praticidade.',
+              Icons.flag_outlined,
+            ),
+            secao(
+              'Nossa visão',
+              'Crescer de forma responsável e conquistar a confiança dos clientes por meio de um atendimento cada vez melhor.',
+              Icons.visibility_outlined,
+            ),
+            secao(
+              'Nossos valores',
+              'Respeito, honestidade, transparência, compromisso, qualidade e valorização de cada cliente.',
+              Icons.favorite_outline,
+            ),
+            secao(
+              'Nosso compromisso',
+              'Trabalhar para que cada família encontre economia, qualidade e confiança em suas compras.',
+              Icons.handshake_outlined,
+            ),
+            const SizedBox(height: 12),
+            const Text(
+              'MAVICA ALIMENTOS',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontWeight: FontWeight.bold,
+                color: Color(0xFFC62828),
+                fontSize: 18,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
