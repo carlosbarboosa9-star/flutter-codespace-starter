@@ -28,7 +28,6 @@ String mensagemErroMavica(Object erro) {
   return 'Tente novamente em instantes.';
 }
 
-
 class MyApp extends StatelessWidget {
   const MyApp({super.key});
 
@@ -48,6 +47,8 @@ class MyApp extends StatelessWidget {
     );
   }
 }
+
+const bool vendasLiberadas = false;
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
@@ -73,8 +74,7 @@ class _HomePageState extends State<HomePage> {
 
     _usuarioCarrinhoId = supabase.auth.currentUser?.id;
 
-    _assinaturaSessao =
-        supabase.auth.onAuthStateChange.listen((estado) {
+    _assinaturaSessao = supabase.auth.onAuthStateChange.listen((estado) {
       if (!mounted) return;
 
       final novoUsuarioId = estado.session?.user.id;
@@ -105,15 +105,13 @@ class _HomePageState extends State<HomePage> {
         .rpc('get_baskets_with_availability')
         .then((data) => List<Map<String, dynamic>>.from(data as List));
     _produtosFuture = supabase
-                  .from('products')
-                  .select(
-  'id, name, sale_price, stock_quantity, category, image_url, description',
-
-                  )
-                  .eq('is_active', true)
-                  .order('name');
+        .from('products')
+        .select(
+          'id, name, sale_price, stock_quantity, category, image_url, description',
+        )
+        .eq('is_active', true)
+        .order('name');
   }
-
 
   Future<void> _atualizarCatalogo() async {
     if (!mounted) return;
@@ -151,8 +149,7 @@ class _HomePageState extends State<HomePage> {
 
       setState(() {
         for (final entrada in carrinho.entries) {
-          entrada.value['estoque'] =
-              estoques[entrada.key] ?? 0;
+          entrada.value['estoque'] = estoques[entrada.key] ?? 0;
         }
       });
     } catch (erro) {
@@ -446,11 +443,49 @@ class _HomePageState extends State<HomePage> {
         ],
       ),
       body: SingleChildScrollView(
-  controller: _homeScrollController,
-  padding: const EdgeInsets.all(20),
+        controller: _homeScrollController,
+        padding: const EdgeInsets.all(20),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            if (!vendasLiberadas) ...[
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(20),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFC62828),
+                  borderRadius: BorderRadius.circular(18),
+                ),
+                child: Column(
+                  children: [
+                    Icon(Icons.campaign_outlined,
+                        color: Colors.amber, size: 34),
+                    SizedBox(height: 8),
+                    Text(
+                      'EM BREVE!',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: Colors.amber,
+                        fontSize: 24,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    SizedBox(height: 8),
+                    Text(
+                      'Estamos preparando tudo para atender você! '
+                      'Explore nosso catálogo. Preços ilustrativos '
+                      'e compras disponíveis em breve.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 16,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 20),
+            ],
             Container(
               width: double.infinity,
               padding: const EdgeInsets.all(22),
@@ -492,7 +527,6 @@ class _HomePageState extends State<HomePage> {
                     ),
                   ),
                   const SizedBox(height: 18),
-
                   LayoutBuilder(
                     builder: (context, constraints) {
                       final telaLarga = constraints.maxWidth >= 650;
@@ -543,8 +577,7 @@ class _HomePageState extends State<HomePage> {
                       final imagem = FutureBuilder(
                         future: _bannerFuture,
                         builder: (context, snapshot) {
-                          final List<dynamic> dados =
-                              snapshot.data ?? [];
+                          final List<dynamic> dados = snapshot.data ?? [];
 
                           final imagemUrl = dados.isNotEmpty
                               ? dados.first['image_url']?.toString()
@@ -562,15 +595,18 @@ class _HomePageState extends State<HomePage> {
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
                               Container(
-                                height: telaLarga ? 420 : constraints.maxWidth.clamp(0.0, 420.0).toDouble(),
+                                height: telaLarga
+                                    ? 420
+                                    : constraints.maxWidth
+                                        .clamp(0.0, 420.0)
+                                        .toDouble(),
                                 width: double.infinity,
                                 decoration: BoxDecoration(
                                   color: Colors.white,
                                   borderRadius: BorderRadius.circular(20),
                                 ),
                                 clipBehavior: Clip.antiAlias,
-                                child: imagemUrl != null &&
-                                        imagemUrl.isNotEmpty
+                                child: imagemUrl != null && imagemUrl.isNotEmpty
                                     ? Image.network(
                                         imagemUrl,
                                         width: double.infinity,
@@ -652,7 +688,7 @@ class _HomePageState extends State<HomePage> {
                 ],
               ),
             ),
-          const SizedBox(height: 28),
+            const SizedBox(height: 28),
             const Text(
               'Nossas cestas',
               style: TextStyle(
@@ -679,8 +715,7 @@ class _HomePageState extends State<HomePage> {
                   );
                 }
 
-                final cestas = [...(snapshot.data ?? [])]
-                  ..sort((a, b) {
+                final cestas = [...(snapshot.data ?? [])]..sort((a, b) {
                     final precoA = (a['sale_price'] as num?) ?? 0;
                     final precoB = (b['sale_price'] as num?) ?? 0;
                     return precoA.compareTo(precoB);
@@ -692,216 +727,223 @@ class _HomePageState extends State<HomePage> {
                   );
                 }
 
+                return LayoutBuilder(
+                  builder: (context, constraints) {
+                    final largura = constraints.maxWidth;
 
-return LayoutBuilder(
-  builder: (context, constraints) {
-    final largura = constraints.maxWidth;
+                    final colunas = largura >= 900
+                        ? 3
+                        : largura < 600
+                            ? 1
+                            : 2;
 
-         final colunas = largura >= 900
-          ? 3
-          : largura < 600
-              ? 1
-              : 2;
+                    final larguraCartao =
+                        (largura - (colunas - 1) * 12) / colunas;
 
-      final larguraCartao =
-          (largura - (colunas - 1) * 12) / colunas;
+                    final alturaImagem = larguraCartao;
+                    return GridView.builder(
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                      itemCount: cestas.length,
+                      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                        crossAxisCount: colunas,
+                        crossAxisSpacing: 12,
+                        mainAxisSpacing: 12,
+                        mainAxisExtent: alturaImagem + 199,
+                      ),
+                      itemBuilder: (context, index) {
+                        final cesta = cestas[index];
 
-      final alturaImagem = larguraCartao;
-    return GridView.builder(
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      itemCount: cestas.length,
-      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: colunas,
-        crossAxisSpacing: 12,
-        mainAxisSpacing: 12,
-        mainAxisExtent: alturaImagem + 199,
-      ),
-      itemBuilder: (context, index) {
-        final cesta = cestas[index];
+                        final nome = cesta['name'] as String;
+                        final imagemUrl = cesta['image_url']?.toString();
+                        final preco = (cesta['sale_price'] as num?) ?? 0;
+                        final estoque = (cesta['stock_quantity'] as num?) ?? 0;
 
-        final nome = cesta['name'] as String;
-        final imagemUrl = cesta['image_url']?.toString();
-        final preco = (cesta['sale_price'] as num?) ?? 0;
-        final estoque =
-            (cesta['stock_quantity'] as num?) ?? 0;
+                        final descricaoBanco = cesta['description'] as String?;
 
-        final descricaoBanco = cesta['description'] as String?;
+                        final descricao = descricaoBanco != null &&
+                                descricaoBanco.trim().isNotEmpty
+                            ? descricaoBanco
+                            : 'Uma opção para sua família.';
 
-        final descricao = descricaoBanco != null &&
-                descricaoBanco.trim().isNotEmpty
-            ? descricaoBanco
-            : 'Uma opção para sua família.';
-
-        void abrirDetalhesCesta() {
-          Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (context) => BasketDetailsPage(
-                cestaId: cesta['id'].toString(),
-                nome: nome,
-                preco: preco.toDouble(),
-                estoque: estoque.toDouble(),
-                imagemUrl: imagemUrl,
-                descricao: descricao,
-                onAdd: () {
-                  adicionarProduto(
-                    nome,
-                    preco,
-                    estoque,
-                    itemId: cesta['id'].toString(),
-                    tipo: 'basket',
-                  );
-                },
-              ),
-            ),
-          );
-        }
-
-        return Card(
-          color: Colors.white,
-          elevation: 1,
-          shadowColor: Colors.black12,
-          margin: EdgeInsets.zero,
-          clipBehavior: Clip.antiAlias,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
-            side: const BorderSide(
-              color: Color(0xFFF1E8D8),
-              width: 0.8,
-            ),
-          ),
-          child: InkWell(
-            onTap: abrirDetalhesCesta,
-            child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              SizedBox(
-                height: alturaImagem,
-                width: double.infinity,
-                child: imagemUrl != null && imagemUrl.isNotEmpty
-                    ? Image.network(
-                        imagemUrl,
-                        fit: BoxFit.contain,
-                        errorBuilder: (context, error, stackTrace) {
-                          return Container(
-                            color: Colors.white,
-                            child: const Icon(
-                              Icons.shopping_basket_rounded,
-                              color: Color(0xFFC62828),
-                              size: 55,
+                        void abrirDetalhesCesta() {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (context) => BasketDetailsPage(
+                                cestaId: cesta['id'].toString(),
+                                nome: nome,
+                                preco: preco.toDouble(),
+                                estoque: estoque.toDouble(),
+                                imagemUrl: imagemUrl,
+                                descricao: descricao,
+                                onAdd: () {
+                                  adicionarProduto(
+                                    nome,
+                                    preco,
+                                    estoque,
+                                    itemId: cesta['id'].toString(),
+                                    tipo: 'basket',
+                                  );
+                                },
+                              ),
                             ),
                           );
-                        },
-                      )
-                    : Container(
-                        color: Colors.white,
-                        child: const Icon(
-                          Icons.shopping_basket_rounded,
-                          color: Color(0xFFC62828),
-                          size: 55,
-                        ),
-                      ),
-              ),
-const Padding(
-  padding: EdgeInsets.symmetric(
-    horizontal: 6,
-    vertical: 4,
-  ),
-  child: Text(
-    'Imagem ilustrativa.',
-    textAlign: TextAlign.center,
-    style: TextStyle(
-      fontSize: 10,
-      fontStyle: FontStyle.italic,
-      color: Color(0xFF757575),
-    ),
-  ),
-),
+                        }
 
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(11, 8, 11, 10),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            nome,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w700,
-                              color: Color(0xFF292929),
+                        return Card(
+                          color: Colors.white,
+                          elevation: 1,
+                          shadowColor: Colors.black12,
+                          margin: EdgeInsets.zero,
+                          clipBehavior: Clip.antiAlias,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                            side: const BorderSide(
+                              color: Color(0xFFF1E8D8),
+                              width: 0.8,
                             ),
                           ),
-                          const SizedBox(height: 4),
-                          Text(
-                            descricao,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 11,
-                              color: Colors.grey.shade600,
+                          child: InkWell(
+                            onTap: abrirDetalhesCesta,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                SizedBox(
+                                  height: alturaImagem,
+                                  width: double.infinity,
+                                  child: imagemUrl != null &&
+                                          imagemUrl.isNotEmpty
+                                      ? Image.network(
+                                          imagemUrl,
+                                          fit: BoxFit.contain,
+                                          errorBuilder:
+                                              (context, error, stackTrace) {
+                                            return Container(
+                                              color: Colors.white,
+                                              child: const Icon(
+                                                Icons.shopping_basket_rounded,
+                                                color: Color(0xFFC62828),
+                                                size: 55,
+                                              ),
+                                            );
+                                          },
+                                        )
+                                      : Container(
+                                          color: Colors.white,
+                                          child: const Icon(
+                                            Icons.shopping_basket_rounded,
+                                            color: Color(0xFFC62828),
+                                            size: 55,
+                                          ),
+                                        ),
+                                ),
+                                const Padding(
+                                  padding: EdgeInsets.symmetric(
+                                    horizontal: 6,
+                                    vertical: 4,
+                                  ),
+                                  child: Text(
+                                    'Imagem ilustrativa.',
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(
+                                      fontSize: 10,
+                                      fontStyle: FontStyle.italic,
+                                      color: Color(0xFF757575),
+                                    ),
+                                  ),
+                                ),
+                                Expanded(
+                                  child: Padding(
+                                    padding: const EdgeInsets.fromLTRB(
+                                        11, 8, 11, 10),
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.spaceBetween,
+                                      children: [
+                                        Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              nome,
+                                              maxLines: 2,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: const TextStyle(
+                                                fontSize: 15,
+                                                fontWeight: FontWeight.w700,
+                                                color: Color(0xFF292929),
+                                              ),
+                                            ),
+                                            const SizedBox(height: 4),
+                                            Text(
+                                              descricao,
+                                              maxLines: 2,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: TextStyle(
+                                                fontSize: 11,
+                                                color: Colors.grey.shade600,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                        Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              'R\$ ${preco.toStringAsFixed(2).replaceAll('.', ',')}',
+                                              style: const TextStyle(
+                                                fontSize: 21,
+                                                fontWeight: FontWeight.w900,
+                                                color: Color(0xFFC62828),
+                                              ),
+                                            ),
+                                            const SizedBox(height: 7),
+                                            SizedBox(
+                                              width: double.infinity,
+                                              child: ElevatedButton.icon(
+                                                onPressed: estoque <= 0
+                                                    ? null
+                                                    : () {
+                                                        adicionarProduto(
+                                                          nome,
+                                                          preco,
+                                                          estoque,
+                                                          itemId: cesta['id']
+                                                              .toString(),
+                                                          tipo: 'basket',
+                                                        );
+                                                      },
+                                                icon: const Icon(
+                                                  Icons.add_shopping_cart,
+                                                  size: 17,
+                                                ),
+                                                label: const Text('Adicionar'),
+                                                style: ElevatedButton.styleFrom(
+                                                  backgroundColor:
+                                                      const Color(0xFFC62828),
+                                                  foregroundColor: Colors.white,
+                                                ),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
-                        ],
-                      ),
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'R\$ ${preco.toStringAsFixed(2).replaceAll('.', ',')}',
-                            style: const TextStyle(
-                              fontSize: 21,
-                              fontWeight: FontWeight.w900,
-                              color: Color(0xFFC62828),
-                            ),
-                          ),
-                          const SizedBox(height: 7),
-                          SizedBox(
-                            width: double.infinity,
-                            child: ElevatedButton.icon(
-                              onPressed: estoque <= 0 ? null : () {
-                                adicionarProduto(
-                                  nome,
-                                  preco,
-                                  estoque,
-                                  itemId: cesta['id'].toString(),
-                                  tipo: 'basket',
-                                );
-                              },
-                              icon: const Icon(
-                                Icons.add_shopping_cart,
-                                size: 17,
-                              ),
-                              label: const Text('Adicionar'),
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: const Color(0xFFC62828),
-                                foregroundColor: Colors.white,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ],
-            ),
-          ),
-        );
-      },
-    );
-  },
-);
-
-                          },
+                        );
+                      },
+                    );
+                  },
+                );
+              },
             ),
             Text(
               'Nossos produtos',
@@ -954,8 +996,7 @@ const Padding(
                   );
                 }
 
-                final produtos = [...(snapshot.data ?? [])]
-                  ..sort((a, b) {
+                final produtos = [...(snapshot.data ?? [])]..sort((a, b) {
                     String normalizar(dynamic valor) {
                       var texto = valor.toString().toLowerCase();
                       const acentos = 'áàâãäéèêëíìîïóòôõöúùûüç';
@@ -1002,37 +1043,37 @@ const Padding(
                         final selecionada = categoriaSelecionada == categoria;
 
                         return ChoiceChip(
-  label: Text(categoria),
-  selected: selecionada,
-  selectedColor: const Color(0xFFC62828),
-  backgroundColor: Colors.white,
-  elevation: selecionada ? 2 : 0,
-  pressElevation: 3,
-  side: BorderSide(
-    color: selecionada
-        ? const Color(0xFFC62828)
-        : const Color(0xFFE0E0E0),
-  ),
-  shape: RoundedRectangleBorder(
-    borderRadius: BorderRadius.circular(20),
-  ),
-  padding: const EdgeInsets.symmetric(
-    horizontal: 10,
-    vertical: 7,
-  ),
-  labelStyle: TextStyle(
-    color: selecionada
-        ? Colors.white
-        : const Color(0xFFC62828),
-    fontWeight: FontWeight.w700,
-    fontSize: 13,
-  ),
-  onSelected: (selecionado) {
-    setState(() {
-      categoriaSelecionada = categoria;
-    });
-  },
-);
+                          label: Text(categoria),
+                          selected: selecionada,
+                          selectedColor: const Color(0xFFC62828),
+                          backgroundColor: Colors.white,
+                          elevation: selecionada ? 2 : 0,
+                          pressElevation: 3,
+                          side: BorderSide(
+                            color: selecionada
+                                ? const Color(0xFFC62828)
+                                : const Color(0xFFE0E0E0),
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 7,
+                          ),
+                          labelStyle: TextStyle(
+                            color: selecionada
+                                ? Colors.white
+                                : const Color(0xFFC62828),
+                            fontWeight: FontWeight.w700,
+                            fontSize: 13,
+                          ),
+                          onSelected: (selecionado) {
+                            setState(() {
+                              categoriaSelecionada = categoria;
+                            });
+                          },
+                        );
                       }).toList(),
                     ),
                     const SizedBox(height: 20),
@@ -1088,7 +1129,9 @@ const Padding(
                             final chave = nome.toString();
 
                             final quantidadeNoCarrinho =
-                                carrinho["product:${produto['id']}"]?['quantidade'] as int? ?? 0;
+                                carrinho["product:${produto['id']}"]
+                                        ?['quantidade'] as int? ??
+                                    0;
 
                             return Card(
                               color: Colors.white,
@@ -1111,8 +1154,8 @@ const Padding(
                                       Navigator.push(
                                         context,
                                         MaterialPageRoute(
-                                         builder: (context) =>
-                                            ProductDetailsPage(
+                                          builder: (context) =>
+                                              ProductDetailsPage(
                                             nome: nome.toString(),
                                             preco: preco.toDouble(),
                                             estoque: estoque.toDouble(),
@@ -1150,7 +1193,6 @@ const Padding(
                                                       stackTrace) {
                                                     return Container(
                                                       color: Colors.white,
-
                                                       child: const Icon(
                                                         Icons
                                                             .shopping_basket_rounded,
@@ -1171,36 +1213,35 @@ const Padding(
                                                   ),
                                                 ),
                                         ),
-const Padding(
-  padding: EdgeInsets.symmetric(
-    horizontal: 6,
-    vertical: 4,
-  ),
-  child: Text(
-    'Imagem ilustrativa.',
-    textAlign: TextAlign.center,
-    style: TextStyle(
-      fontSize: 10,
-      fontStyle: FontStyle.italic,
-      color: Color(0xFF757575),
-    ),
-  ),
-),
-
+                                        const Padding(
+                                          padding: EdgeInsets.symmetric(
+                                            horizontal: 6,
+                                            vertical: 4,
+                                          ),
+                                          child: Text(
+                                            'Imagem ilustrativa.',
+                                            textAlign: TextAlign.center,
+                                            style: TextStyle(
+                                              fontSize: 10,
+                                              fontStyle: FontStyle.italic,
+                                              color: Color(0xFF757575),
+                                            ),
+                                          ),
+                                        ),
                                         Padding(
                                           padding: const EdgeInsets.fromLTRB(
-  12, 10, 12, 4),
+                                              12, 10, 12, 4),
                                           child: Text(
                                             nome.toString(),
                                             maxLines: 2,
                                             overflow: TextOverflow.ellipsis,
                                             style: const TextStyle(
-  fontSize: 15,
-  fontWeight: FontWeight.w700,
-  color: Color(0xFF292929),
-  height: 1.25,
-  letterSpacing: 0.1,
-),
+                                              fontSize: 15,
+                                              fontWeight: FontWeight.w700,
+                                              color: Color(0xFF292929),
+                                              height: 1.25,
+                                              letterSpacing: 0.1,
+                                            ),
                                           ),
                                         ),
                                       ],
@@ -1269,9 +1310,9 @@ const Padding(
                                                 'R\$ ${preco.toStringAsFixed(2).replaceAll('.', ',')}',
                                                 style: const TextStyle(
                                                   fontSize: 21,
-fontWeight: FontWeight.w900,
-color: Color(0xFFC62828),
-letterSpacing: -0.4,
+                                                  fontWeight: FontWeight.w900,
+                                                  color: Color(0xFFC62828),
+                                                  letterSpacing: -0.4,
                                                 ),
                                               ),
                                               const SizedBox(height: 7),
@@ -1296,12 +1337,13 @@ letterSpacing: -0.4,
                                                     size: 17,
                                                   ),
                                                   label: const Text(
-  'Adicionar',
-  style: TextStyle(
-    fontSize: 13,
-    fontWeight: FontWeight.w700,
-  ),
-),
+                                                    'Adicionar',
+                                                    style: TextStyle(
+                                                      fontSize: 13,
+                                                      fontWeight:
+                                                          FontWeight.w700,
+                                                    ),
+                                                  ),
                                                   style:
                                                       ElevatedButton.styleFrom(
                                                     backgroundColor:
@@ -1319,7 +1361,8 @@ letterSpacing: -0.4,
                                                     shape:
                                                         RoundedRectangleBorder(
                                                       borderRadius:
-                                                          BorderRadius.circular(12),
+                                                          BorderRadius.circular(
+                                                              12),
                                                     ),
                                                   ),
                                                 ),
@@ -1328,10 +1371,10 @@ letterSpacing: -0.4,
                                           ),
                                         ],
                                       ),
-                                      ),
                                     ),
-                                  ],
-                                ),
+                                  ),
+                                ],
+                              ),
                             );
                           },
                         );
@@ -1341,7 +1384,6 @@ letterSpacing: -0.4,
                 );
               },
             ),
-
             const SizedBox(height: 24),
             Container(
               width: double.infinity,
@@ -1403,7 +1445,8 @@ letterSpacing: -0.4,
       ),
     );
   }
-    @override
+
+  @override
   void dispose() {
     _assinaturaSessao?.cancel();
     _homeScrollController.dispose();
@@ -1473,34 +1516,33 @@ class ProductDetailsPage extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Container(
-      height: telaLarga ? 400 : 320,
-      width: double.infinity,
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: const Color(0xFFF1E8D8),
-        ),
-      ),
-      child: imagemUrl != null && imagemUrl!.isNotEmpty
-          ? Image.network(
-              imagemUrl!,
-              fit: BoxFit.contain,
-              errorBuilder: (context, error, stackTrace) {
-                return const Icon(
+          height: telaLarga ? 400 : 320,
+          width: double.infinity,
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(
+              color: const Color(0xFFF1E8D8),
+            ),
+          ),
+          child: imagemUrl != null && imagemUrl!.isNotEmpty
+              ? Image.network(
+                  imagemUrl!,
+                  fit: BoxFit.contain,
+                  errorBuilder: (context, error, stackTrace) {
+                    return const Icon(
+                      Icons.shopping_basket_rounded,
+                      size: 110,
+                      color: _vermelho,
+                    );
+                  },
+                )
+              : const Icon(
                   Icons.shopping_basket_rounded,
                   size: 110,
                   color: _vermelho,
-                );
-              },
-            )
-          : const Icon(
-              Icons.shopping_basket_rounded,
-              size: 110,
-              color: _vermelho,
-            ),
-
+                ),
         ),
         const SizedBox(height: 8),
         const Padding(
@@ -1585,9 +1627,7 @@ class ProductDetailsPage extends StatelessWidget {
                         ? Icons.check_circle_outline
                         : Icons.cancel_outlined,
                     size: 18,
-                    color: disponivel
-                        ? const Color(0xFF2E7D32)
-                        : _vermelho,
+                    color: disponivel ? const Color(0xFF2E7D32) : _vermelho,
                   ),
                   const SizedBox(width: 7),
                   Flexible(
@@ -1597,9 +1637,7 @@ class ProductDetailsPage extends StatelessWidget {
                           : 'Produto indisponível',
                       style: TextStyle(
                         fontWeight: FontWeight.bold,
-                        color: disponivel
-                            ? const Color(0xFF2E7D32)
-                            : _vermelho,
+                        color: disponivel ? const Color(0xFF2E7D32) : _vermelho,
                       ),
                     ),
                   ),
@@ -1733,7 +1771,6 @@ class ProductDetailsPage extends StatelessWidget {
   }
 }
 
-
 class BasketDetailsPage extends StatefulWidget {
   final String cestaId;
   final String nome;
@@ -1755,12 +1792,10 @@ class BasketDetailsPage extends StatefulWidget {
   });
 
   @override
-  State<BasketDetailsPage> createState() =>
-      _BasketDetailsPageState();
+  State<BasketDetailsPage> createState() => _BasketDetailsPageState();
 }
 
-class _BasketDetailsPageState
-    extends State<BasketDetailsPage> {
+class _BasketDetailsPageState extends State<BasketDetailsPage> {
   static const Color _vermelho = Color(0xFFC62828);
   static const Color _fundo = Color(0xFFFFF8E8);
 
@@ -1772,8 +1807,7 @@ class _BasketDetailsPageState
     _composicao = _carregarComposicao();
   }
 
-  Future<List<Map<String, dynamic>>>
-      _carregarComposicao() async {
+  Future<List<Map<String, dynamic>>> _carregarComposicao() async {
     final dados = await supabase
         .from('basket_items')
         .select(
@@ -1911,24 +1945,16 @@ class _BasketDetailsPageState
           Row(
             children: [
               Icon(
-                disponivel
-                    ? Icons.check_circle_outline
-                    : Icons.cancel_outlined,
-                color: disponivel
-                    ? const Color(0xFF2E7D32)
-                    : _vermelho,
+                disponivel ? Icons.check_circle_outline : Icons.cancel_outlined,
+                color: disponivel ? const Color(0xFF2E7D32) : _vermelho,
               ),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  disponivel
-                      ? 'Disponível em estoque'
-                      : 'Cesta indisponível',
+                  disponivel ? 'Disponível em estoque' : 'Cesta indisponível',
                   style: TextStyle(
                     fontWeight: FontWeight.bold,
-                    color: disponivel
-                        ? const Color(0xFF2E7D32)
-                        : _vermelho,
+                    color: disponivel ? const Color(0xFF2E7D32) : _vermelho,
                   ),
                 ),
               ),
@@ -2011,8 +2037,7 @@ class _BasketDetailsPageState
                     fontWeight: FontWeight.w600,
                   ),
                 ),
-                if (descricao != null &&
-                    descricao.trim().isNotEmpty)
+                if (descricao != null && descricao.trim().isNotEmpty)
                   Text(
                     descricao,
                     style: const TextStyle(
@@ -2042,8 +2067,7 @@ class _BasketDetailsPageState
       FutureBuilder<List<Map<String, dynamic>>>(
         future: _composicao,
         builder: (context, snapshot) {
-          if (snapshot.connectionState ==
-              ConnectionState.waiting) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
             return const Center(
               child: CircularProgressIndicator(
                 color: _vermelho,
@@ -2071,9 +2095,11 @@ class _BasketDetailsPageState
 
           final itens = snapshot.data ?? [];
 
-          final visiveis = itens.where(
-            (item) => item['products'] is Map,
-          ).toList();
+          final visiveis = itens
+              .where(
+                (item) => item['products'] is Map,
+              )
+              .toList();
 
           if (itens.isEmpty) {
             return Column(
@@ -2115,15 +2141,14 @@ class _BasketDetailsPageState
 
           for (final item in visiveis) {
             final categoria =
-                (item['products'] as Map)['category']
-                    ?.toString() ?? 'Outros produtos';
+                (item['products'] as Map)['category']?.toString() ??
+                    'Outros produtos';
 
             grupos.putIfAbsent(categoria, () => []).add(item);
           }
 
           final categoriasOrdenadas = grupos.keys.toList()
-            ..sort((a, b) =>
-                normalizar(a).compareTo(normalizar(b)));
+            ..sort((a, b) => normalizar(a).compareTo(normalizar(b)));
 
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -2212,8 +2237,7 @@ class _BasketDetailsPageState
                   children: [
                     if (telaLarga)
                       Row(
-                        crossAxisAlignment:
-                            CrossAxisAlignment.start,
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Expanded(
                             child: _imagemPrincipal(true),
@@ -2411,18 +2435,22 @@ class _CartPageState extends State<CartPage> {
                       SizedBox(
                         width: double.infinity,
                         child: ElevatedButton.icon(
-                          onPressed: () {
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (context) => CheckoutPage(
-                                  carrinho: carrinho,
-                                ),
-                              ),
-                            );
-                          },
+                          onPressed: vendasLiberadas
+                              ? () {
+                                  Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (context) => CheckoutPage(
+                                        carrinho: carrinho,
+                                      ),
+                                    ),
+                                  );
+                                }
+                              : null,
                           icon: const Icon(Icons.shopping_bag),
-                          label: const Text('Finalizar compra'),
+                          label: Text(vendasLiberadas
+                              ? 'Finalizar compra'
+                              : 'Compras em breve'),
                           style: ElevatedButton.styleFrom(
                             backgroundColor: const Color(0xFFC62828),
                             foregroundColor: Colors.white,
@@ -2540,6 +2568,15 @@ class _CheckoutPageState extends State<CheckoutPage> {
   num get total => subtotal + taxaEntrega;
 
   Future<void> finalizarCompra() async {
+    if (!vendasLiberadas) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('As compras serão liberadas em breve!'),
+        ),
+      );
+      return;
+    }
+
     final usuario = supabase.auth.currentUser;
 
     if (usuario == null) {
@@ -2671,7 +2708,8 @@ class _CheckoutPageState extends State<CheckoutPage> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Não foi possível registrar o pedido: ${mensagemErroMavica(e)}'),
+            content: Text(
+                'Não foi possível registrar o pedido: ${mensagemErroMavica(e)}'),
           ),
         );
       }
@@ -3971,7 +4009,8 @@ class _AdminPageState extends State<AdminPage> {
 
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Não foi possível cancelar o pedido: ${mensagemErroMavica(e)}'),
+          content: Text(
+              'Não foi possível cancelar o pedido: ${mensagemErroMavica(e)}'),
           backgroundColor: Colors.red,
           duration: const Duration(seconds: 6),
         ),
@@ -4013,7 +4052,8 @@ class _AdminPageState extends State<AdminPage> {
 
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Não foi possível atualizar o status: ${mensagemErroMavica(e)}'),
+          content: Text(
+              'Não foi possível atualizar o status: ${mensagemErroMavica(e)}'),
           backgroundColor: Colors.red,
           duration: const Duration(seconds: 6),
         ),
