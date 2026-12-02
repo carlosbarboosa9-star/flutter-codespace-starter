@@ -46,6 +46,35 @@ class _HomePageState extends State<HomePage> {
   final GlobalKey _produtosKey = GlobalKey();
   final ScrollController _homeScrollController = ScrollController();
 
+  late Future<List<Map<String, dynamic>>> _bannerFuture;
+  late Future<List<Map<String, dynamic>>> _cestasFuture;
+  late Future<List<Map<String, dynamic>>> _produtosFuture;
+
+  @override
+  void initState() {
+    super.initState();
+    _bannerFuture = Future.value([
+      {
+        'image_url':
+            'https://xslvbtgzdwtcgpkxsova.supabase.co/storage/v1/object/public/mavica-imagens/banner-mavica-final.webp',
+      },
+    ]);
+    _cestasFuture = supabase
+                  .from('baskets')
+                  .select('id, name, description, sale_price, image_url, stock_quantity')
+                  .eq('is_active', true)
+                  .order('sale_price');
+    _produtosFuture = supabase
+                  .from('products')
+                  .select(
+  'id, name, sale_price, stock_quantity, category, image_url, description',
+
+                  )
+                  .eq('is_active', true)
+                  .order('name');
+  }
+
+
   String categoriaSelecionada = 'Todos';
 
   final Map<String, Map<String, dynamic>> carrinho = {};
@@ -377,108 +406,141 @@ class _HomePageState extends State<HomePage> {
                     ),
                   ),
                   const SizedBox(height: 18),
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
-                      Expanded(
-                        flex: 3,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+
+                  LayoutBuilder(
+                    builder: (context, constraints) {
+                      final telaLarga = constraints.maxWidth >= 650;
+
+                      final textos = Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'MAVICA',
+                            style: TextStyle(
+                              color: const Color(0xFFC62828),
+                              fontSize: telaLarga ? 38 : 30,
+                              fontWeight: FontWeight.w900,
+                              letterSpacing: 1,
+                            ),
+                          ),
+                          const Text(
+                            'ALIMENTOS',
+                            style: TextStyle(
+                              color: Color(0xFF333333),
+                              fontSize: 19,
+                              fontWeight: FontWeight.bold,
+                              letterSpacing: 3,
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          const Text(
+                            'Economia e qualidade para sua família.',
+                            style: TextStyle(
+                              color: Color(0xFFC62828),
+                              fontSize: 17,
+                              fontWeight: FontWeight.bold,
+                              height: 1.4,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          const Text(
+                            'Cestas básicas e alimentos com qualidade, preço justo e atendimento de confiança.',
+                            style: TextStyle(
+                              color: Color(0xFF666666),
+                              fontSize: 14,
+                              height: 1.5,
+                            ),
+                          ),
+                        ],
+                      );
+
+                      final imagem = FutureBuilder(
+                        future: _bannerFuture,
+                        builder: (context, snapshot) {
+                          final List<dynamic> dados =
+                              snapshot.data ?? [];
+
+                          final imagemUrl = dados.isNotEmpty
+                              ? dados.first['image_url']?.toString()
+                              : null;
+
+                          const imagemAlternativa = Center(
+                            child: Icon(
+                              Icons.shopping_basket_rounded,
+                              size: 100,
+                              color: Color(0xFFC62828),
+                            ),
+                          );
+
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Container(
+                                height: telaLarga ? 420 : constraints.maxWidth.clamp(0.0, 420.0).toDouble(),
+                                width: double.infinity,
+                                decoration: BoxDecoration(
+                                  color: Colors.white,
+                                  borderRadius: BorderRadius.circular(20),
+                                ),
+                                clipBehavior: Clip.antiAlias,
+                                child: imagemUrl != null &&
+                                        imagemUrl.isNotEmpty
+                                    ? Image.network(
+                                        imagemUrl,
+                                        width: double.infinity,
+                                        height: double.infinity,
+                                        fit: BoxFit.contain,
+                                        alignment: telaLarga
+                                            ? const Alignment(0.70, 0)
+                                            : Alignment.center,
+                                        errorBuilder:
+                                            (context, error, stackTrace) {
+                                          return imagemAlternativa;
+                                        },
+                                      )
+                                    : imagemAlternativa,
+                              ),
+                              const SizedBox(height: 6),
+                              const Text(
+                                'Imagem ilustrativa.',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontStyle: FontStyle.italic,
+                                  color: Color(0xFF757575),
+                                ),
+                              ),
+                            ],
+                          );
+                        },
+                      );
+
+                      if (telaLarga) {
+                        return Row(
+                          crossAxisAlignment: CrossAxisAlignment.center,
                           children: [
-                            const Text(
-                              'MAVICA',
-                              style: TextStyle(
-                                color: Color(0xFFC62828),
-                                fontSize: 30,
-                                fontWeight: FontWeight.w900,
-                                letterSpacing: 1,
-                              ),
+                            Expanded(
+                              flex: 2,
+                              child: textos,
                             ),
-                            const Text(
-                              'ALIMENTOS',
-                              style: TextStyle(
-                                color: Color(0xFF333333),
-                                fontSize: 19,
-                                fontWeight: FontWeight.bold,
-                                letterSpacing: 3,
-                              ),
-                            ),
-                            const SizedBox(height: 12),
-                            const Text(
-                              'Economia e qualidade para sua família.',
-                              style: TextStyle(
-                                color: Color(0xFFC62828),
-                                fontSize: 15,
-                                fontWeight: FontWeight.bold,
-                                height: 1.4,
-                              ),
-                            ),
-                            const SizedBox(height: 8),
-                            const Text(
-                              'Cestas básicas e alimentos com qualidade, preço justo e atendimento de confiança.',
-                              style: TextStyle(
-                                color: Color(0xFF666666),
-                                fontSize: 14,
-                                height: 1.5,
-                              ),
+                            const SizedBox(width: 24),
+                            Expanded(
+                              flex: 6,
+                              child: imagem,
                             ),
                           ],
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        flex: 3,
-                        child: FutureBuilder(
-                          future: supabase
-                              .from('baskets')
-                              .select('image_url')
-                              .eq('is_active', true)
-                              .not('image_url', 'is', null)
-                              .limit(1),
-                          builder: (context, snapshot) {
-                            final List<dynamic> dados = snapshot.data ?? [];
+                        );
+                      }
 
-                            final imagemUrl = dados.isNotEmpty
-                                ? dados.first['image_url']?.toString()
-                                : null;
-
-                            return Container(
-                              height: 210,
-                              decoration: BoxDecoration(
-                                color: const Color(0xFFFFF1C2),
-                                borderRadius: BorderRadius.circular(20),
-                              ),
-                              clipBehavior: Clip.antiAlias,
-                              child: imagemUrl != null && imagemUrl.isNotEmpty
-                                  ? Image.network(
-  imagemUrl,
-  width: double.infinity,
-  height: double.infinity,
-  fit: BoxFit.contain,
-  alignment: Alignment.center,
-                                      errorBuilder:
-                                          (context, error, stackTrace) {
-                                        return const Center(
-                                          child: Icon(
-                                            Icons.shopping_basket_rounded,
-                                            size: 85,
-                                            color: Color(0xFFC62828),
-                                          ),
-                                        );
-                                      },
-                                    )
-                                  : const Center(
-                                      child: Icon(
-                                        Icons.shopping_basket_rounded,
-                                        size: 85,
-                                        color: Color(0xFFC62828),
-                                      ),
-                                    ),
-                            );
-                          },
-                        ),
-                      ),
-                    ],
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          textos,
+                          const SizedBox(height: 20),
+                          imagem,
+                        ],
+                      );
+                    },
                   ),
                   const SizedBox(height: 20),
                   const Divider(color: Color(0xFFFFE0A3)),
@@ -516,11 +578,7 @@ class _HomePageState extends State<HomePage> {
             ),
             const SizedBox(height: 14),
             FutureBuilder(
-              future: supabase
-                  .from('baskets')
-                  .select('id, name, description, sale_price, image_url')
-                  .eq('is_active', true)
-                  .order('sale_price'),
+              future: _cestasFuture,
               builder: (context, snapshot) {
                 if (snapshot.connectionState == ConnectionState.waiting) {
                   return const Center(
@@ -534,7 +592,12 @@ class _HomePageState extends State<HomePage> {
                   );
                 }
 
-                final cestas = snapshot.data ?? [];
+                final cestas = [...(snapshot.data ?? [])]
+                  ..sort((a, b) {
+                    final precoA = (a['sale_price'] as num?) ?? 0;
+                    final precoB = (b['sale_price'] as num?) ?? 0;
+                    return precoA.compareTo(precoB);
+                  });
 
                 if (cestas.isEmpty) {
                   return const Text(
@@ -556,7 +619,7 @@ return LayoutBuilder(
       final larguraCartao =
           (largura - (colunas - 1) * 12) / colunas;
 
-      final alturaImagem = largura < 600 ? 190.0 : larguraCartao;
+      final alturaImagem = larguraCartao;
     return GridView.builder(
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
@@ -564,8 +627,8 @@ return LayoutBuilder(
       gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: colunas,
         crossAxisSpacing: 12,
-        mainAxisSpacing: 14,
-        mainAxisExtent: alturaImagem + 175,
+        mainAxisSpacing: 12,
+        mainAxisExtent: alturaImagem + 199,
       ),
       itemBuilder: (context, index) {
         final cesta = cestas[index];
@@ -573,6 +636,8 @@ return LayoutBuilder(
         final nome = cesta['name'] as String;
         final imagemUrl = cesta['image_url']?.toString();
         final preco = (cesta['sale_price'] as num?) ?? 0;
+        final estoque =
+            (cesta['stock_quantity'] as num?) ?? 0;
 
         final descricaoBanco = cesta['description'] as String?;
 
@@ -581,22 +646,47 @@ return LayoutBuilder(
             ? descricaoBanco
             : 'Uma opção para sua família.';
 
-        return _Scroll3DEffect(
-  controller: _homeScrollController,
-  child: Card(
+        void abrirDetalhesCesta() {
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (context) => BasketDetailsPage(
+                cestaId: cesta['id'].toString(),
+                nome: nome,
+                preco: preco.toDouble(),
+                estoque: estoque.toDouble(),
+                imagemUrl: imagemUrl,
+                descricao: descricao,
+                onAdd: () {
+                  adicionarProduto(
+                    nome,
+                    preco,
+                    estoque,
+                    itemId: cesta['id'].toString(),
+                    tipo: 'basket',
+                  );
+                },
+              ),
+            ),
+          );
+        }
+
+        return Card(
           color: Colors.white,
-          elevation: 3,
+          elevation: 1,
           shadowColor: Colors.black12,
           margin: EdgeInsets.zero,
           clipBehavior: Clip.antiAlias,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(18),
+            borderRadius: BorderRadius.circular(14),
             side: const BorderSide(
               color: Color(0xFFF1E8D8),
               width: 0.8,
             ),
           ),
-          child: Column(
+          child: InkWell(
+            onTap: abrirDetalhesCesta,
+            child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               SizedBox(
@@ -626,6 +716,22 @@ return LayoutBuilder(
                         ),
                       ),
               ),
+const Padding(
+  padding: EdgeInsets.symmetric(
+    horizontal: 6,
+    vertical: 4,
+  ),
+  child: Text(
+    'Imagem ilustrativa.',
+    textAlign: TextAlign.center,
+    style: TextStyle(
+      fontSize: 10,
+      fontStyle: FontStyle.italic,
+      color: Color(0xFF757575),
+    ),
+  ),
+),
+
               Expanded(
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(11, 8, 11, 10),
@@ -673,11 +779,11 @@ return LayoutBuilder(
                           SizedBox(
                             width: double.infinity,
                             child: ElevatedButton.icon(
-                              onPressed: () {
+                              onPressed: estoque <= 0 ? null : () {
                                 adicionarProduto(
                                   nome,
                                   preco,
-                                  null,
+                                  estoque,
                                   itemId: cesta['id'].toString(),
                                   tipo: 'basket',
                                 );
@@ -700,8 +806,8 @@ return LayoutBuilder(
                 ),
               ),
             ],
+            ),
           ),
-                    ),
         );
       },
     );
@@ -746,14 +852,7 @@ return LayoutBuilder(
             ),
             const SizedBox(height: 14),
             FutureBuilder(
-              future: supabase
-                  .from('products')
-                  .select(
-  'id, name, sale_price, stock_quantity, category, image_url, description',
-
-                  )
-                  .eq('is_active', true)
-                  .order('name'),
+              future: _produtosFuture,
               builder: (context, snapshot) {
                 if (snapshot.connectionState == ConnectionState.waiting) {
                   return const Center(
@@ -767,7 +866,23 @@ return LayoutBuilder(
                   );
                 }
 
-                final produtos = snapshot.data ?? [];
+                final produtos = [...(snapshot.data ?? [])]
+                  ..sort((a, b) {
+                    String normalizar(dynamic valor) {
+                      var texto = valor.toString().toLowerCase();
+                      const acentos = 'áàâãäéèêëíìîïóòôõöúùûüç';
+                      const letras = 'aaaaaeeeeiiiiooooouuuuc';
+
+                      for (var i = 0; i < acentos.length; i++) {
+                        texto = texto.replaceAll(acentos[i], letras[i]);
+                      }
+
+                      return texto;
+                    }
+
+                    return normalizar(a['name'])
+                        .compareTo(normalizar(b['name']));
+                  });
 
                 if (produtos.isEmpty) {
                   return const Text(
@@ -871,8 +986,8 @@ return LayoutBuilder(
                               SliverGridDelegateWithFixedCrossAxisCount(
                             crossAxisCount: colunas,
                             crossAxisSpacing: 12,
-                            mainAxisSpacing: 14,
-                            mainAxisExtent: 345,
+                            mainAxisSpacing: 12,
+                            mainAxisExtent: 329,
                           ),
                           itemBuilder: (context, index) {
                             final produto = produtosFiltrados[index];
@@ -887,16 +1002,14 @@ return LayoutBuilder(
                             final quantidadeNoCarrinho =
                                 carrinho[chave]?['quantidade'] as int? ?? 0;
 
-                            return _Scroll3DEffect(
-  controller: _homeScrollController,
-  child: Card(
+                            return Card(
                               color: Colors.white,
-                              elevation: 3,
+                              elevation: 1,
                               shadowColor: Colors.black12,
                               margin: EdgeInsets.zero,
                               clipBehavior: Clip.antiAlias,
                               shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(18),
+                                borderRadius: BorderRadius.circular(14),
                                 side: const BorderSide(
                                   color: Color(0xFFF1E8D8),
                                   width: 0.8,
@@ -938,7 +1051,7 @@ return LayoutBuilder(
                                           CrossAxisAlignment.start,
                                       children: [
                                         SizedBox(
-                                          height: 155,
+                                          height: 170,
                                           width: double.infinity,
                                           child: imagemUrl != null &&
                                                   imagemUrl.isNotEmpty
@@ -970,6 +1083,22 @@ return LayoutBuilder(
                                                   ),
                                                 ),
                                         ),
+const Padding(
+  padding: EdgeInsets.symmetric(
+    horizontal: 6,
+    vertical: 4,
+  ),
+  child: Text(
+    'Imagem ilustrativa.',
+    textAlign: TextAlign.center,
+    style: TextStyle(
+      fontSize: 10,
+      fontStyle: FontStyle.italic,
+      color: Color(0xFF757575),
+    ),
+  ),
+),
+
                                         Padding(
                                           padding: const EdgeInsets.fromLTRB(
   12, 10, 12, 4),
@@ -1115,7 +1244,6 @@ letterSpacing: -0.4,
                                     ),
                                   ],
                                 ),
-                              ),
                             );
                           },
                         );
@@ -1230,88 +1358,6 @@ Widget _destaqueBanner(IconData icone, String texto) {
   );
 }
 
-class _Scroll3DEffect extends StatefulWidget {
-  final ScrollController controller;
-  final Widget child;
-
-  const _Scroll3DEffect({
-    required this.controller,
-    required this.child,
-  });
-
-  @override
-  State<_Scroll3DEffect> createState() => _Scroll3DEffectState();
-}
-
-class _Scroll3DEffectState extends State<_Scroll3DEffect> {
-  final GlobalKey _cardKey = GlobalKey();
-
-  @override
-  Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: widget.controller,
-            child: RepaintBoundary(
-        child: KeyedSubtree(
-          key: _cardKey,
-          child: widget.child,
-        ),
-      ),
-      builder: (context, child) {
-        double opacidade = 1;
-        double escala = 1;
-        double inclinacao = 0;
-
-        final objeto = _cardKey.currentContext?.findRenderObject();
-
-        if (objeto is RenderBox && objeto.hasSize) {
-          final topo = objeto.localToGlobal(Offset.zero).dy;
-          final altura = objeto.size.height;
-          final alturaTela = MediaQuery.of(context).size.height;
-
-          final centroCartao = topo + altura / 2;
-          final centroTela = alturaTela / 2;
-
-          final distancia =
-              ((centroCartao - centroTela).abs() / centroTela)
-                  .clamp(0.0, 1.0).toDouble();
-
-          final profundidade = 1.0 - distancia;
-
-          final limiteSuperior = MediaQuery.of(context).padding.top +
-              kToolbarHeight;
-
-          final limiteInferior = alturaTela;
-
-          final entrada =
-              ((topo + altura - limiteSuperior) / 120).clamp(0.0, 1.0).toDouble();
-          final saida =
-              ((limiteInferior - topo) / 120).clamp(0.0, 1.0).toDouble();
-
-          opacidade = entrada < saida ? entrada : saida;
-         escala = 0.65 + (0.35 * profundidade);
-
-         inclinacao = ((centroCartao - centroTela) /
-        alturaTela *
-        -0.50)
-    .clamp(-0.50, 0.50).toDouble();
-        }
-
-        return Opacity(
-          opacity: opacidade,
-          child: Transform(
-            alignment: Alignment.center,
-            transform: Matrix4.identity()
-              ..setEntry(3, 2, 0.001)
-              ..rotateX(inclinacao)
-              ..scale(escala),
-            child: child,
-          ),
-        );
-      },
-    );
-  }
-}
-
 class ProductDetailsPage extends StatelessWidget {
   final String nome;
   final double preco;
@@ -1319,7 +1365,8 @@ class ProductDetailsPage extends StatelessWidget {
   final String? imagemUrl;
   final String descricao;
   final VoidCallback onAdd;
-    const ProductDetailsPage({
+
+  const ProductDetailsPage({
     super.key,
     required this.nome,
     required this.preco,
@@ -1329,121 +1376,789 @@ class ProductDetailsPage extends StatelessWidget {
     required this.onAdd,
   });
 
-  @override
-  Widget build(BuildContext context) {
+  static const Color _vermelho = Color(0xFFC62828);
+  static const Color _fundo = Color(0xFFFFF8E8);
+
+  Widget _imagemProduto(bool telaLarga) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Container(
+      height: telaLarga ? 400 : 320,
+      width: double.infinity,
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+          color: const Color(0xFFF1E8D8),
+        ),
+      ),
+      child: imagemUrl != null && imagemUrl!.isNotEmpty
+          ? Image.network(
+              imagemUrl!,
+              fit: BoxFit.contain,
+              errorBuilder: (context, error, stackTrace) {
+                return const Icon(
+                  Icons.shopping_basket_rounded,
+                  size: 110,
+                  color: _vermelho,
+                );
+              },
+            )
+          : const Icon(
+              Icons.shopping_basket_rounded,
+              size: 110,
+              color: _vermelho,
+            ),
+
+        ),
+        const SizedBox(height: 8),
+        const Padding(
+          padding: EdgeInsets.symmetric(horizontal: 8),
+          child: Text(
+            'Imagem meramente ilustrativa. Marcas e embalagens podem variar conforme a disponibilidade.',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 12,
+              fontStyle: FontStyle.italic,
+              color: Color(0xFF757575),
+              height: 1.4,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _informacoesProduto(bool telaLarga) {
     final disponivel = estoque > 0;
 
-    return Scaffold(
-      backgroundColor: const Color(0xFFFFF8E8),
-      appBar: AppBar(
-        title: const Text('Detalhes do produto'),
-        backgroundColor: const Color(0xFFC62828),
-        foregroundColor: Colors.white,
+    return Container(
+      width: double.infinity,
+      padding: EdgeInsets.all(telaLarga ? 28 : 20),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+          color: const Color(0xFFF1E8D8),
+        ),
       ),
-      body: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const SizedBox(height: 30),
-                          Container(
-                height: 260,
-                width: double.infinity,
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(18),
-                  border: Border.all(
-                    color: const Color(0xFFF1E8D8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Text(
+            'MAVICA ALIMENTOS',
+            style: TextStyle(
+              color: _vermelho,
+              fontSize: 13,
+              fontWeight: FontWeight.bold,
+              letterSpacing: 1.2,
+            ),
+          ),
+          const SizedBox(height: 12),
+          Text(
+            nome,
+            style: TextStyle(
+              fontSize: telaLarga ? 32 : 26,
+              fontWeight: FontWeight.bold,
+              color: const Color(0xFF252525),
+            ),
+          ),
+          const SizedBox(height: 18),
+          Text(
+            'R\$ ${preco.toStringAsFixed(2).replaceAll('.', ',')}',
+            style: const TextStyle(
+              fontSize: 34,
+              fontWeight: FontWeight.bold,
+              color: _vermelho,
+            ),
+          ),
+          const SizedBox(height: 16),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: Container(
+              padding: const EdgeInsets.symmetric(
+                horizontal: 12,
+                vertical: 8,
+              ),
+              decoration: BoxDecoration(
+                color: disponivel
+                    ? const Color(0xFFE8F5E9)
+                    : const Color(0xFFFFEBEE),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    disponivel
+                        ? Icons.check_circle_outline
+                        : Icons.cancel_outlined,
+                    size: 18,
+                    color: disponivel
+                        ? const Color(0xFF2E7D32)
+                        : _vermelho,
                   ),
-                ),
-                child: imagemUrl != null && imagemUrl!.isNotEmpty
-                    ? Image.network(
-                        imagemUrl!,
-                        fit: BoxFit.contain,
-                        errorBuilder: (context, error, stackTrace) {
-                          return const Icon(
-                            Icons.shopping_basket_rounded,
-                            size: 90,
-                            color: Color(0xFFC62828),
-                          );
-                        },
-                      )
-                    : const Icon(
-                        Icons.shopping_basket_rounded,
-                        size: 90,
-                        color: Color(0xFFC62828),
+                  const SizedBox(width: 7),
+                  Flexible(
+                    child: Text(
+                      disponivel
+                          ? 'Disponível em estoque'
+                          : 'Produto indisponível',
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        color: disponivel
+                            ? const Color(0xFF2E7D32)
+                            : _vermelho,
                       ),
-              ),
-            const SizedBox(height: 25),
-            Text(
-              nome,
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                fontSize: 24,
-                fontWeight: FontWeight.bold,
-              ),
-                          ),
-              if (descricao.trim().isNotEmpty) ...[
-                const SizedBox(height: 12),
-                Text(
-                  descricao,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    fontSize: 15,
-                    color: Color(0xFF666666),
-                    height: 1.5,
+                    ),
                   ),
-                ),
-              ],
-              const SizedBox(height: 20),
-              Text(
-                'R\$ ${preco.toStringAsFixed(2).replaceAll('.', ',')}',
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                fontSize: 28,
-                color: Color(0xFFC62828),
-                fontWeight: FontWeight.bold,
+                ],
               ),
             ),
-            const SizedBox(height: 20),
-            Center(
-              child: Text(
-                disponivel ? 'DISPONÍVEL' : 'INDISPONÍVEL',
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
-                  color: disponivel ? Colors.green : Colors.red,
-                ),
-              ),
-            ),
-            const SizedBox(height: 25),
-            ElevatedButton.icon(
-              onPressed: disponivel
-                  ? () {
-                      onAdd();
-                    }
-                  : null,
-              icon: const Icon(Icons.add_shopping_cart),
-              label: const Text('ADICIONAR AO CARRINHO'),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFFC62828),
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(vertical: 16),
-              ),
-            ),
-            const SizedBox(height: 25),
+          ),
+          if (descricao.trim().isNotEmpty) ...[
+            const SizedBox(height: 22),
+            const Divider(),
+            const SizedBox(height: 12),
             const Text(
-              'MAVICA ALIMENTOS',
-              textAlign: TextAlign.center,
+              'Sobre o produto',
               style: TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.bold,
-                color: Color(0xFFC62828),
+              ),
+            ),
+            const SizedBox(height: 10),
+            Text(
+              descricao,
+              style: const TextStyle(
+                fontSize: 15,
+                color: Color(0xFF666666),
+                height: 1.5,
               ),
             ),
           ],
+          const SizedBox(height: 26),
+          ElevatedButton.icon(
+            onPressed: disponivel ? onAdd : null,
+            icon: const Icon(Icons.add_shopping_cart),
+            label: const Text(
+              'ADICIONAR AO CARRINHO',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: _vermelho,
+              foregroundColor: Colors.white,
+              minimumSize: const Size(0, 54),
+              padding: const EdgeInsets.symmetric(
+                horizontal: 12,
+                vertical: 16,
+              ),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+              elevation: 0,
+            ),
+          ),
+          const SizedBox(height: 18),
+          const Text(
+            'Economia e qualidade para sua família.',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 13,
+              color: Color(0xFF777777),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: _fundo,
+      appBar: AppBar(
+        title: const Text('Detalhes do produto'),
+        backgroundColor: _vermelho,
+        foregroundColor: Colors.white,
+      ),
+      body: LayoutBuilder(
+        builder: (context, constraints) {
+          final telaLarga = constraints.maxWidth >= 800;
+
+          return SingleChildScrollView(
+            padding: EdgeInsets.all(telaLarga ? 32 : 16),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(
+                  maxWidth: 1100,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (telaLarga)
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            flex: 5,
+                            child: _imagemProduto(true),
+                          ),
+                          const SizedBox(width: 24),
+                          Expanded(
+                            flex: 5,
+                            child: _informacoesProduto(true),
+                          ),
+                        ],
+                      )
+                    else ...[
+                      _imagemProduto(false),
+                      const SizedBox(height: 16),
+                      _informacoesProduto(false),
+                    ],
+                    const SizedBox(height: 30),
+                    const Text(
+                      'MAVICA ALIMENTOS',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                        color: _vermelho,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                  ],
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+
+class BasketDetailsPage extends StatefulWidget {
+  final String cestaId;
+  final String nome;
+  final double preco;
+  final double estoque;
+  final String? imagemUrl;
+  final String descricao;
+  final VoidCallback onAdd;
+
+  const BasketDetailsPage({
+    super.key,
+    required this.cestaId,
+    required this.nome,
+    required this.preco,
+    required this.estoque,
+    this.imagemUrl,
+    required this.descricao,
+    required this.onAdd,
+  });
+
+  @override
+  State<BasketDetailsPage> createState() =>
+      _BasketDetailsPageState();
+}
+
+class _BasketDetailsPageState
+    extends State<BasketDetailsPage> {
+  static const Color _vermelho = Color(0xFFC62828);
+  static const Color _fundo = Color(0xFFFFF8E8);
+
+  late Future<List<Map<String, dynamic>>> _composicao;
+
+  @override
+  void initState() {
+    super.initState();
+    _composicao = _carregarComposicao();
+  }
+
+  Future<List<Map<String, dynamic>>>
+      _carregarComposicao() async {
+    final dados = await supabase
+        .from('basket_items')
+        .select(
+          'quantity, products(name, unit, image_url, category, description)',
+        )
+        .eq('basket_id', widget.cestaId);
+
+    return List<Map<String, dynamic>>.from(dados);
+  }
+
+  String _formatarQuantidade(num quantidade) {
+    if (quantidade == quantidade.roundToDouble()) {
+      return quantidade.toInt().toString();
+    }
+
+    return quantidade.toString().replaceAll('.', ',');
+  }
+
+  String _formatarUnidade(String unidade, num quantidade) {
+    switch (unidade) {
+      case 'un':
+        return quantidade == 1 ? 'unidade' : 'unidades';
+      case 'pacote':
+        return quantidade == 1 ? 'pacote' : 'pacotes';
+      case 'litro':
+        return quantidade == 1 ? 'litro' : 'litros';
+      case 'dúzia':
+        return quantidade == 1 ? 'dúzia' : 'dúzias';
+      default:
+        return unidade;
+    }
+  }
+
+  Widget _imagem(
+    String? url, {
+    double tamanhoIcone = 70,
+  }) {
+    final alternativa = Center(
+      child: Icon(
+        Icons.shopping_basket_rounded,
+        color: _vermelho,
+        size: tamanhoIcone,
+      ),
+    );
+
+    if (url == null || url.isEmpty) {
+      return alternativa;
+    }
+
+    return Image.network(
+      url,
+      fit: BoxFit.contain,
+      errorBuilder: (context, error, stackTrace) {
+        return alternativa;
+      },
+    );
+  }
+
+  Widget _painel(Widget child) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+          color: const Color(0xFFF1E8D8),
         ),
+      ),
+      child: child,
+    );
+  }
+
+  Widget _imagemPrincipal(bool telaLarga) {
+    return Column(
+      children: [
+        _painel(
+          SizedBox(
+            height: telaLarga ? 360 : 250,
+            width: double.infinity,
+            child: _imagem(
+              widget.imagemUrl,
+              tamanhoIcone: 110,
+            ),
+          ),
+        ),
+        const SizedBox(height: 8),
+        const Text(
+          'Imagem meramente ilustrativa. Marcas e embalagens podem variar conforme a disponibilidade.',
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            fontSize: 12,
+            fontStyle: FontStyle.italic,
+            color: Color(0xFF757575),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _informacoes(bool telaLarga) {
+    final disponivel = widget.estoque > 0;
+
+    return _painel(
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Text(
+            'MAVICA ALIMENTOS',
+            style: TextStyle(
+              color: _vermelho,
+              fontSize: 13,
+              fontWeight: FontWeight.bold,
+              letterSpacing: 1.2,
+            ),
+          ),
+          const SizedBox(height: 12),
+          Text(
+            widget.nome,
+            style: TextStyle(
+              fontSize: telaLarga ? 32 : 26,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          const SizedBox(height: 14),
+          Text(
+            'R\$ ${widget.preco.toStringAsFixed(2).replaceAll('.', ',')}',
+            style: const TextStyle(
+              color: _vermelho,
+              fontSize: 34,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          const SizedBox(height: 16),
+          Row(
+            children: [
+              Icon(
+                disponivel
+                    ? Icons.check_circle_outline
+                    : Icons.cancel_outlined,
+                color: disponivel
+                    ? const Color(0xFF2E7D32)
+                    : _vermelho,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  disponivel
+                      ? 'Disponível em estoque'
+                      : 'Cesta indisponível',
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    color: disponivel
+                        ? const Color(0xFF2E7D32)
+                        : _vermelho,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 18),
+          Text(
+            widget.descricao,
+            style: const TextStyle(
+              fontSize: 15,
+              color: Color(0xFF666666),
+              height: 1.5,
+            ),
+          ),
+          const SizedBox(height: 24),
+          ElevatedButton.icon(
+            onPressed: disponivel ? widget.onAdd : null,
+            icon: const Icon(Icons.add_shopping_cart),
+            label: const Text(
+              'ADICIONAR AO CARRINHO',
+              textAlign: TextAlign.center,
+            ),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: _vermelho,
+              foregroundColor: Colors.white,
+              minimumSize: const Size(0, 54),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+            ),
+          ),
+          const SizedBox(height: 18),
+          const Text(
+            'Economia e qualidade para sua família.',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: Color(0xFF757575),
+              fontSize: 13,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _itemComposicao(
+    Map<String, dynamic> item,
+  ) {
+    final produto = Map<String, dynamic>.from(
+      item['products'] as Map,
+    );
+
+    final nome = produto['name']?.toString() ?? 'Produto';
+    final unidade = produto['unit']?.toString() ?? 'un';
+    final quantidade = (item['quantity'] as num?) ?? 0;
+    final imagemUrl = produto['image_url']?.toString();
+    final descricao = produto['description']?.toString();
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 58,
+            height: 58,
+            child: _imagem(
+              imagemUrl,
+              tamanhoIcone: 28,
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  nome,
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                if (descricao != null &&
+                    descricao.trim().isNotEmpty)
+                  Text(
+                    descricao,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: Color(0xFF757575),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          Text(
+            '${_formatarQuantidade(quantidade)} ${_formatarUnidade(unidade, quantidade)}',
+            style: const TextStyle(
+              color: _vermelho,
+              fontWeight: FontWeight.bold,
+              fontSize: 13,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _listaComposicao() {
+    return _painel(
+      FutureBuilder<List<Map<String, dynamic>>>(
+        future: _composicao,
+        builder: (context, snapshot) {
+          if (snapshot.connectionState ==
+              ConnectionState.waiting) {
+            return const Center(
+              child: CircularProgressIndicator(
+                color: _vermelho,
+              ),
+            );
+          }
+
+          if (snapshot.hasError) {
+            return Column(
+              children: [
+                const Text(
+                  'Não foi possível carregar a composição.',
+                ),
+                TextButton(
+                  onPressed: () {
+                    setState(() {
+                      _composicao = _carregarComposicao();
+                    });
+                  },
+                  child: const Text('Tentar novamente'),
+                ),
+              ],
+            );
+          }
+
+          final itens = snapshot.data ?? [];
+
+          final visiveis = itens.where(
+            (item) => item['products'] is Map,
+          ).toList();
+
+          if (itens.isEmpty) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'O que vem nesta cesta?',
+                  style: TextStyle(
+                    fontSize: 22,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                SizedBox(height: 14),
+                Text(
+                  'Composição ainda não cadastrada.',
+                ),
+              ],
+            );
+          }
+
+          String normalizar(dynamic valor) {
+            var texto = valor.toString().toLowerCase();
+            const acentos = 'áàâãäéèêëíìîïóòôõöúùûüç';
+            const letras = 'aaaaaeeeeiiiiooooouuuuc';
+
+            for (var i = 0; i < acentos.length; i++) {
+              texto = texto.replaceAll(acentos[i], letras[i]);
+            }
+
+            return texto;
+          }
+
+          visiveis.sort((a, b) {
+            return normalizar(a['products']['name'])
+                .compareTo(normalizar(b['products']['name']));
+          });
+
+          final grupos = <String, List<Map<String, dynamic>>>{};
+
+          for (final item in visiveis) {
+            final categoria =
+                (item['products'] as Map)['category']
+                    ?.toString() ?? 'Outros produtos';
+
+            grupos.putIfAbsent(categoria, () => []).add(item);
+          }
+
+          final categoriasOrdenadas = grupos.keys.toList()
+            ..sort((a, b) =>
+                normalizar(a).compareTo(normalizar(b)));
+
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Text(
+                'O que vem nesta cesta?',
+                style: TextStyle(
+                  fontSize: 22,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                '${visiveis.length} tipos de produtos',
+                style: const TextStyle(
+                  color: _vermelho,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              if (visiveis.length != itens.length)
+                const Padding(
+                  padding: EdgeInsets.only(top: 8),
+                  child: Text(
+                    'Alguns itens da composição não estão disponíveis para visualização.',
+                  ),
+                ),
+              const SizedBox(height: 16),
+              for (final categoria in categoriasOrdenadas) ...[
+                const SizedBox(height: 16),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 12,
+                  ),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFFF1C2),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Text(
+                    categoria,
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                      color: Color(0xFF9A6200),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 6),
+                for (final item in grupos[categoria]!) ...[
+                  _itemComposicao(item),
+                  const Divider(
+                    color: Color(0xFFF1E8D8),
+                    height: 1,
+                  ),
+                ],
+              ],
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: _fundo,
+      appBar: AppBar(
+        title: const Text('Detalhes da cesta'),
+        backgroundColor: _vermelho,
+        foregroundColor: Colors.white,
+      ),
+      body: LayoutBuilder(
+        builder: (context, constraints) {
+          final telaLarga = constraints.maxWidth >= 800;
+
+          return SingleChildScrollView(
+            padding: EdgeInsets.all(telaLarga ? 32 : 16),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(
+                  maxWidth: 1100,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (telaLarga)
+                      Row(
+                        crossAxisAlignment:
+                            CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            child: _imagemPrincipal(true),
+                          ),
+                          const SizedBox(width: 24),
+                          Expanded(
+                            child: _informacoes(true),
+                          ),
+                        ],
+                      )
+                    else ...[
+                      _imagemPrincipal(false),
+                      const SizedBox(height: 16),
+                      _informacoes(false),
+                    ],
+                    const SizedBox(height: 24),
+                    _listaComposicao(),
+                    const SizedBox(height: 30),
+                    const Text(
+                      'MAVICA ALIMENTOS',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: _vermelho,
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                  ],
+                ),
+              ),
+            ),
+          );
+        },
       ),
     );
   }
