@@ -1,11 +1,13 @@
+
 {
-    "name": "flutter_app",
-    "short_name": "flutter_app",
+    "name": "MAVICA ALIMENTOS",
+    "short_name": "MAVICA",
+    "lang": "pt-BR",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#FFFDF8",
+    "theme_color": "#C62828",
+    "description": "MAVICA ALIMENTOS - Cestas básicas, alimentos e produtos essenciais em Londrina, Paraná. Qualidade, preço justo e confiança.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [
