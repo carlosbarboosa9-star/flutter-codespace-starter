@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -14,6 +16,18 @@ Future<void> main() async {
 }
 
 final supabase = Supabase.instance.client;
+
+String mensagemErroMavica(Object erro) {
+  if (erro is PostgrestException && erro.code == 'P0001') {
+    return erro.message.replaceAllMapped(
+      RegExp(r'(\d+)\.0+\b'),
+      (m) => m.group(1)!,
+    );
+  }
+
+  return 'Tente novamente em instantes.';
+}
+
 
 class MyApp extends StatelessWidget {
   const MyApp({super.key});
@@ -50,20 +64,46 @@ class _HomePageState extends State<HomePage> {
   late Future<List<Map<String, dynamic>>> _cestasFuture;
   late Future<List<Map<String, dynamic>>> _produtosFuture;
 
+  StreamSubscription<AuthState>? _assinaturaSessao;
+  String? _usuarioCarrinhoId;
+
   @override
   void initState() {
     super.initState();
+
+    _usuarioCarrinhoId = supabase.auth.currentUser?.id;
+
+    _assinaturaSessao =
+        supabase.auth.onAuthStateChange.listen((estado) {
+      if (!mounted) return;
+
+      final novoUsuarioId = estado.session?.user.id;
+
+      if (_usuarioCarrinhoId == novoUsuarioId) return;
+
+      final usuarioAnterior = _usuarioCarrinhoId;
+      _usuarioCarrinhoId = novoUsuarioId;
+
+      if (usuarioAnterior != null) {
+        setState(() {
+          carrinho.clear();
+        });
+      }
+    });
+
     _bannerFuture = Future.value([
       {
         'image_url':
             'https://xslvbtgzdwtcgpkxsova.supabase.co/storage/v1/object/public/mavica-imagens/banner-mavica-final.webp',
       },
     ]);
+    _carregarCatalogo();
+  }
+
+  void _carregarCatalogo() {
     _cestasFuture = supabase
-                  .from('baskets')
-                  .select('id, name, description, sale_price, image_url, stock_quantity')
-                  .eq('is_active', true)
-                  .order('sale_price');
+        .rpc('get_baskets_with_availability')
+        .then((data) => List<Map<String, dynamic>>.from(data as List));
     _produtosFuture = supabase
                   .from('products')
                   .select(
@@ -74,6 +114,51 @@ class _HomePageState extends State<HomePage> {
                   .order('name');
   }
 
+
+  Future<void> _atualizarCatalogo() async {
+    if (!mounted) return;
+
+    setState(() {
+      _carregarCatalogo();
+    });
+
+    final cestasConsulta = _cestasFuture;
+    final produtosConsulta = _produtosFuture;
+
+    try {
+      final resultados = await Future.wait([
+        cestasConsulta,
+        produtosConsulta,
+      ]);
+
+      if (!mounted ||
+          cestasConsulta != _cestasFuture ||
+          produtosConsulta != _produtosFuture) {
+        return;
+      }
+
+      final estoques = <String, num>{};
+
+      for (final cesta in resultados[0]) {
+        estoques["basket:${cesta['id']}"] =
+            (cesta['stock_quantity'] as num?) ?? 0;
+      }
+
+      for (final produto in resultados[1]) {
+        estoques["product:${produto['id']}"] =
+            (produto['stock_quantity'] as num?) ?? 0;
+      }
+
+      setState(() {
+        for (final entrada in carrinho.entries) {
+          entrada.value['estoque'] =
+              estoques[entrada.key] ?? 0;
+        }
+      });
+    } catch (erro) {
+      debugPrint('Erro ao atualizar estoque: $erro');
+    }
+  }
 
   String categoriaSelecionada = 'Todos';
 
@@ -120,7 +205,7 @@ class _HomePageState extends State<HomePage> {
     final quantidadeAtual =
         itemAtual == null ? 0 : itemAtual['quantidade'] as int;
 
-    if (estoque != null && quantidadeAtual >= estoque) {
+    if (estoque != null && quantidadeAtual + 1 > estoque) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text(
@@ -142,6 +227,7 @@ class _HomePageState extends State<HomePage> {
           'tipo': tipo,
         };
       } else {
+        itemAtual['estoque'] = estoque;
         itemAtual['quantidade'] = quantidadeAtual + 1;
       }
     });
@@ -200,9 +286,7 @@ class _HomePageState extends State<HomePage> {
         ),
       ),
     ).then((_) {
-      if (mounted) {
-        setState(() {});
-      }
+      _atualizarCatalogo();
     });
   }
 
@@ -336,7 +420,9 @@ class _HomePageState extends State<HomePage> {
                       ? const AccountPage()
                       : const RegisterPage(),
                 ),
-              );
+              ).then((_) {
+                _atualizarCatalogo();
+              });
             },
             icon: const Icon(
               Icons.person_outline,
@@ -580,7 +666,8 @@ class _HomePageState extends State<HomePage> {
             FutureBuilder(
               future: _cestasFuture,
               builder: (context, snapshot) {
-                if (snapshot.connectionState == ConnectionState.waiting) {
+                if (snapshot.connectionState == ConnectionState.waiting &&
+                    !snapshot.hasData) {
                   return const Center(
                     child: CircularProgressIndicator(),
                   );
@@ -854,7 +941,8 @@ const Padding(
             FutureBuilder(
               future: _produtosFuture,
               builder: (context, snapshot) {
-                if (snapshot.connectionState == ConnectionState.waiting) {
+                if (snapshot.connectionState == ConnectionState.waiting &&
+                    !snapshot.hasData) {
                   return const Center(
                     child: CircularProgressIndicator(),
                   );
@@ -987,7 +1075,7 @@ const Padding(
                             crossAxisCount: colunas,
                             crossAxisSpacing: 12,
                             mainAxisSpacing: 12,
-                            mainAxisExtent: 329,
+                            mainAxisExtent: 350,
                           ),
                           itemBuilder: (context, index) {
                             final produto = produtosFiltrados[index];
@@ -1000,7 +1088,7 @@ const Padding(
                             final chave = nome.toString();
 
                             final quantidadeNoCarrinho =
-                                carrinho[chave]?['quantidade'] as int? ?? 0;
+                                carrinho["product:${produto['id']}"]?['quantidade'] as int? ?? 0;
 
                             return Card(
                               color: Colors.white,
@@ -1317,6 +1405,7 @@ letterSpacing: -0.4,
   }
     @override
   void dispose() {
+    _assinaturaSessao?.cancel();
     _homeScrollController.dispose();
     super.dispose();
   }
@@ -2582,7 +2671,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Não foi possível registrar o pedido: $e'),
+            content: Text('Não foi possível registrar o pedido: ${mensagemErroMavica(e)}'),
           ),
         );
       }
@@ -3305,7 +3394,7 @@ class _AccountPageState extends State<AccountPage> {
           ? const Center(child: CircularProgressIndicator())
           : erro != null
               ? Center(child: Text(erro!))
-              : Padding(
+              : SingleChildScrollView(
                   padding: const EdgeInsets.all(20),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -3805,7 +3894,7 @@ class _AdminPageState extends State<AdminPage> {
 
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Não foi possível confirmar: $e'),
+          content: Text('Não foi possível confirmar: ${mensagemErroMavica(e)}'),
           backgroundColor: Colors.red,
           duration: const Duration(seconds: 6),
         ),
@@ -3882,7 +3971,7 @@ class _AdminPageState extends State<AdminPage> {
 
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Não foi possível cancelar o pedido: $e'),
+          content: Text('Não foi possível cancelar o pedido: ${mensagemErroMavica(e)}'),
           backgroundColor: Colors.red,
           duration: const Duration(seconds: 6),
         ),
@@ -3924,7 +4013,7 @@ class _AdminPageState extends State<AdminPage> {
 
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Não foi possível atualizar o status: $e'),
+          content: Text('Não foi possível atualizar o status: ${mensagemErroMavica(e)}'),
           backgroundColor: Colors.red,
           duration: const Duration(seconds: 6),
         ),
