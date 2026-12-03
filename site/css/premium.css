@@ -1,0 +1,277 @@
+
+/* =========================================
+   MAVICA ALIMENTOS 3.0
+   Identidade visual premium
+   ========================================= */
+
+:root {
+  --vermelho: #C62828;
+  --vermelho-escuro: #8E151B;
+  --amarelo: #FFC107;
+  --creme: #FFF8EB;
+  --branco: #FFFFFF;
+  --texto: #251A18;
+  --cinza: #756762;
+  --sombra-premium: 0 18px 55px #4820140D;
+  --sombra-destaque: 0 25px 65px #4820141A;
+  --raio-premium: 28px;
+}
+
+body {
+  font-family: "Segoe UI", Arial, sans-serif;
+  background: #FFFDF9;
+  color: var(--texto);
+  -webkit-font-smoothing: antialiased;
+}
+
+.container {
+  width: min(1320px, 92%);
+}
+
+h1, h2, h3 {
+  letter-spacing: -0.035em;
+}
+
+h1, h2 {
+  font-weight: 800;
+  line-height: 1.08;
+}
+
+h2 {
+  font-size: clamp(32px, 4vw, 54px);
+}
+
+.secao {
+  padding-top: 100px;
+  padding-bottom: 100px;
+}
+
+section[id] {
+  scroll-margin-top: 110px;
+}
+
+.cabecalho {
+  background: #FFFFFFF5;
+  border-bottom: 1px solid #E9DED6;
+  box-shadow: 0 5px 25px #48201405;
+}
+
+.navegacao {
+  min-height: 88px;
+}
+
+.navegacao nav a {
+  font-weight: 600;
+}
+
+.botao {
+  border-radius: 14px;
+  font-weight: 750;
+  padding: 15px 25px;
+  box-shadow: 0 8px 20px #8E151B15;
+  transition:
+    transform .25s ease,
+    box-shadow .25s ease,
+    background .25s ease;
+}
+
+.botao:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 14px 30px #48201420;
+}
+
+.botao:focus-visible,
+a:focus-visible,
+button:focus-visible {
+  outline: 3px solid #D99500;
+  outline-offset: 4px;
+}
+
+.etiqueta {
+  letter-spacing: 1.8px;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.cestas article,
+.categorias-grid article,
+.campanhas-grid article,
+.sobre-valores article {
+  border-radius: var(--raio-premium);
+  box-shadow: var(--sombra-premium);
+}
+
+.cestas article:hover,
+.categorias-grid article:hover,
+.campanhas-grid article:hover {
+  box-shadow: var(--sombra-destaque);
+}
+
+.titulo-central {
+  max-width: 850px;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+::selection {
+  background: #FFC107;
+  color: #251A18;
+}
+
+@media (max-width: 700px) {
+  .container {
+    width: 92%;
+  }
+
+  .secao {
+    padding-top: 55px;
+    padding-bottom: 55px;
+  }
+
+  .navegacao {
+    min-height: 75px;
+  }
+
+  section[id] {
+    scroll-margin-top: 90px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .botao {
+    transition: none;
+  }
+
+  .botao:hover {
+    transform: none;
+  }
+}
+
+/* MAVICA 3.0 - Vitrine publicitaria */
+
+.vitrine-premium {
+  padding: 35px 0 55px;
+  background: linear-gradient(
+    180deg, #FFFDF9, #FFF3DC
+  );
+}
+
+.vitrine-imagem {
+  overflow: hidden;
+  border-radius: 30px;
+  border: 1px solid #E8D8C4;
+  box-shadow: 0 25px 65px #8E151B20;
+}
+
+.vitrine-imagem img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.vitrine-acoes {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-top: 30px;
+}
+
+@media (max-width: 700px) {
+  .vitrine-premium {
+    padding: 20px 0 30px;
+  }
+
+  .vitrine-imagem {
+    border-radius: 16px;
+  }
+
+  .vitrine-acoes {
+    flex-direction: column;
+    text-align: center;
+    gap: 12px;
+    margin-top: 20px;
+  }
+}
+
+
+/* MAVICA 3.0 - Vitrine comercial */
+
+#categorias .categorias-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 24px;
+}
+
+#categorias .categorias-grid article {
+    padding: 0 0 22px;
+    overflow: hidden;
+    background: #FFFFFF;
+    border: 1px solid #F1E7D8;
+    border-radius: 22px;
+    box-shadow: 0 8px 25px rgba(80, 40, 10, 0.08);
+    transition: transform .3s ease, box-shadow .3s ease;
+}
+
+#categorias .categoria-imagem {
+    display: block;
+    width: 100%;
+    height: auto;
+    object-fit: contain;
+}
+
+#categorias .categorias-grid article:hover {
+    transform: translateY(-5px);
+    box-shadow: 0 15px 35px rgba(80, 40, 10, 0.15);
+    border-color: #FFC107;
+}
+
+#categorias .categorias-grid h3 {
+    font-size: 22px;
+    margin: 18px 12px 8px;
+}
+
+#categorias .categorias-grid p {
+    font-size: 15px;
+    margin: 0 15px;
+}
+
+#categorias .categorias-aviso {
+    margin: 26px auto 0;
+    text-align: center;
+    font-size: 13px;
+    color: #756B65;
+    line-height: 1.6;
+}
+
+#categorias .categorias-acao {
+    margin-top: 24px;
+}
+
+@media (max-width: 1000px) {
+    #categorias .categorias-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 18px;
+    }
+}
+
+@media (max-width: 600px) {
+    #categorias .categorias-grid {
+        grid-template-columns: 1fr;
+        gap: 18px;
+    }
+
+    #categorias .categorias-grid h3 {
+        font-size: 20px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    #categorias .categorias-grid article {
+        transition: none;
+    }
+
+    #categorias .categorias-grid article:hover {
+        transform: none;
+    }
+}
