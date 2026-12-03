@@ -623,13 +623,21 @@ class _HomePageState extends State<HomePage> {
                                     : imagemAlternativa,
                               ),
                               const SizedBox(height: 6),
-                              const Text(
-                                'Imagem ilustrativa.',
-                                textAlign: TextAlign.center,
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  fontStyle: FontStyle.italic,
-                                  color: Color(0xFF757575),
+                              Align(
+                                alignment: telaLarga
+                                    ? const Alignment(0.70, 0)
+                                    : Alignment.center,
+                                child: SizedBox(
+                                  width: 420,
+                                  child: const Text(
+                                    'Imagem ilustrativa.',
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      fontStyle: FontStyle.italic,
+                                      color: Color(0xFF757575),
+                                    ),
+                                  ),
                                 ),
                               ),
                             ],
